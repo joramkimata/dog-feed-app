@@ -28,7 +28,7 @@ Phase 0 is complete and was verified running:
   `ui/navigation/` routes + NavHost, placeholder screens in
   `ui/{home,pets,history,settings,editor}/` (replaced in Phase 3)
 
-- T1.1 (branch `t1.1-room-schema`, pending review) Room data layer:
+- T1.1 (branch `t1.1-room-schema`, PR #1 merged) Room data layer:
   `data/local/` — entities `Pet`, `FeedingSchedule`, `FeedingLog` (+ `FeedingStatus`
   FED/SKIPPED/LATE/MISSED, `FoodType` DRY/WET/RAW/TREATS enums; "Upcoming" stays
   derived), `DogFeedConverters` (LocalTime as seconds-since-midnight), DAO flows
@@ -39,7 +39,7 @@ Phase 0 is complete and was verified running:
   19 Robolectric DAO tests green (TZ pinned to UTC on the test task); app re-verified
   launching on DogFeed_Test.
 
-- T1.2 (branch `t1.2-repositories`, pending review) Repositories + use cases:
+- T1.2 (branch `t1.2-repositories`, PR #2 merged) Repositories + use cases:
   `data/repository/` — `PetRepository`, `ScheduleRepository`, `LogRepository`
   (interface + `Default*` impl over the T1.1 DAOs); `domain/` — use cases
   `ObserveTodayTimeline` (merges today's logs with enabled schedule occurrences,
@@ -52,8 +52,22 @@ Phase 0 is complete and was verified running:
   `domain/ReminderScheduler` seam with a no-op binding that T2.2 replaces.
   Bound in `di/RepositoryModule`. Pure-JVM tests under `app/src/test/.../domain/`.
 
-Next up: **Phase 1 / T1.3** — debug seed data (Bella + Max, schedules, a week
-of logs), then Phase 2.
+- T1.3 (branch `t1.3-seed-data`, pending review) Debug seed data:
+  `data/seed/SeedDataSource` — debug builds only (double-gated on
+  `BuildConfig.DEBUG`: in `DogFeedApplication.onCreate` and inside
+  `seedIfEmpty`), seeds only when the pets table is empty (never duplicates,
+  never clobbers user data). Seeds Bella + Max (mockup breeds), 5 daily
+  schedules (Bella 07:30/12:30/18:00, Max 08:00/18:10) and a week of logs
+  mixing FED/SKIPPED/LATE/MISSED; today's feedings whose time hasn't passed
+  are skipped so screens derive them as UPCOMING. `buildFeatures.buildConfig`
+  enabled for the DEBUG flag. 3 Robolectric tests (shape, idempotence,
+  future-feedings skip); 80 unit tests green. Verified on a cleared fresh
+  install: device DB holds 2 pets / 5 schedules / 38 logs.
+  Note: pulling the device DB for inspection needs the `-wal` file too
+  (`run-as ... cat dogfeed.db-wal`), or recent inserts look missing.
+
+Next up: **Phase 2 / T2.x** — alarms and reminders (T2.1 scheduler,
+T2.2 replaces the no-op `ReminderScheduler` binding).
 
 ## Build and run
 

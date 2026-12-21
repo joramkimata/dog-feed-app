@@ -35,6 +35,8 @@ android {
 
     buildFeatures {
         compose = true
+        // SeedDataSource gates demo seeding on BuildConfig.DEBUG.
+        buildConfig = true
     }
 
     testOptions {
