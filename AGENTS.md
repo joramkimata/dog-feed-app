@@ -52,7 +52,7 @@ Phase 0 is complete and was verified running:
   `domain/ReminderScheduler` seam with a no-op binding that T2.2 replaces.
   Bound in `di/RepositoryModule`. Pure-JVM tests under `app/src/test/.../domain/`.
 
-- T1.3 (branch `t1.3-seed-data`, pending review) Debug seed data:
+- T1.3 (branch `t1.3-seed-data`, PR #3 merged) Debug seed data:
   `data/seed/SeedDataSource` — debug builds only (double-gated on
   `BuildConfig.DEBUG`: in `DogFeedApplication.onCreate` and inside
   `seedIfEmpty`), seeds only when the pets table is empty (never duplicates,
@@ -66,7 +66,7 @@ Phase 0 is complete and was verified running:
   Note: pulling the device DB for inspection needs the `-wal` file too
   (`run-as ... cat dogfeed.db-wal`), or recent inserts look missing.
 
-- T2.1 (branch `t2.1-permissions-onboarding`, pending review) Permissions
+- T2.1 (branch `t2.1-permissions-onboarding`, PR #4 merged) Permissions
   and onboarding gate: `permissions/` — pure `PermissionSnapshot` + gate rule
   (only POST_NOTIFICATIONS and exact alarms are *required*; battery
   optimization is recommended, never blocking) and
@@ -85,8 +85,28 @@ Phase 0 is complete and was verified running:
   "Alarms & reminders" page) and grant path (all three granted → gate opens
   to the app; Settings mirrors Allowed).
 
-Next up: **Phase 2 / T2.2** — the alarm scheduler replacing the no-op
-`ReminderScheduler` binding.
+- T2.2 (branch `t2.2-alarm-scheduler`, pending review) Exact-alarm scheduler:
+  `domain/NextTriggerCalculator` — pure, DST-safe occurrence math extracted
+  from `ObserveNextFeed` (wall-clock rebuild + `ZonedDateTime` resolution,
+  never fixed 86400s offsets; spring-forward gaps resolve to the first
+  instant after the gap, fall-back overlaps fire on the first pass).
+  `data/reminder/AndroidReminderScheduler` implements the T1.2 seam: one
+  `setExactAndAllowWhileIdle` RTC_WAKEUP alarm per enabled schedule (requestCode
+  = scheduleId, `FLAG_IMMUTABLE`), degrades to inexact instead of throwing if
+  exact alarms are revoked; `AlarmRescheduleReceiver` re-arms everything on
+  BOOT_COMPLETED / MY_PACKAGE_REPLACED (goAsync + Hilt injection);
+  `FeedingAlarmReceiver` logs firings until T2.3 adds notification posting.
+  DI: binding moved to `di/SchedulerModule`; `NoOpReminderScheduler` deleted.
+  App start reconciles (`seedIfEmpty` then `rescheduleAll`, ordered in one
+  coroutine) since the OS drops alarms and seeded schedules bypass the
+  use cases. Manifest: RECEIVE_BOOT_COMPLETED + both receivers. 11 pure-JVM
+  DST/wrap/midnight tests (98 total green). Verified on DogFeed_Test: 5 exact
+  alarms armed matching the 5 seeded schedules; after `adb reboot` (app NOT
+  launched) the boot receiver re-armed all 5 with fresh handles.
+
+Next up: **Phase 2 / T2.3** — feeding notifications fired from
+`FeedingAlarmReceiver` (channel, POST_NOTIFICATIONS runtime re-check,
+marking LATE/MISSED on missed feeds is T2.4's reconcile worker).
 
 ## Build and run
 
