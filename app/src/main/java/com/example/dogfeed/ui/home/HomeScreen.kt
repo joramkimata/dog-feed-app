@@ -58,6 +58,7 @@ fun HomeScreen(
     onTabSelected: (DogFeedTab) -> Unit,
     onNewPet: () -> Unit,
     onNewSchedule: () -> Unit,
+    onEditSchedule: (Long) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -139,7 +140,13 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "hero") {
-                        HeroCard(state)
+                        // Tapping the hero edits the next feeding's schedule
+                        // (T3.2's edit mode); the id rides the route argument.
+                        val nextScheduleId = state.nextFeed?.schedule?.id
+                        HeroCard(
+                            state = state,
+                            onEdit = nextScheduleId?.let { id -> { onEditSchedule(id) } },
+                        )
                     }
                     item(key = "today-header") {
                         Text(
@@ -200,10 +207,16 @@ fun HomeScreen(
 
 /** Primary-filled hero card: next feeding, countdown, portion line, progress ring. */
 @Composable
-private fun HeroCard(state: HomeUiState, modifier: Modifier = Modifier) {
+private fun HeroCard(
+    state: HomeUiState,
+    onEdit: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier),
         shape = RoundedCornerShape(24.dp),
         color = scheme.primary,
         contentColor = scheme.onPrimary,
