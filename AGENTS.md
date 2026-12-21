@@ -28,8 +28,18 @@ Phase 0 is complete and was verified running:
   `ui/navigation/` routes + NavHost, placeholder screens in
   `ui/{home,pets,history,settings,editor}/` (replaced in Phase 3)
 
-Next up: **Phase 1 / T1.1** — Room entities + DAOs (`Pet`, `FeedingSchedule`,
-`FeedingLog`), wired through `DatabaseModule`.
+- T1.1 (branch `t1.1-room-schema`, pending review) Room data layer:
+  `data/local/` — entities `Pet`, `FeedingSchedule`, `FeedingLog` (+ `FeedingStatus`
+  FED/SKIPPED/LATE/MISSED, `FoodType` DRY/WET/RAW/TREATS enums; "Upcoming" stays
+  derived), `DogFeedConverters` (LocalTime as seconds-since-midnight), DAO flows
+  (today's timeline join, paged+filtered history via `PagingSource`, day-of-week-aware
+  next-feed query), `DogFeedDatabase` v1 with schema JSON exported to `app/schemas/`
+  (KSP `room.schemaLocation`), wired through `di/DatabaseModule`. Pet deletion
+  cascades schedules+logs; schedule deletion keeps logs with null `scheduleId`.
+  19 Robolectric DAO tests green (TZ pinned to UTC on the test task); app re-verified
+  launching on DogFeed_Test.
+
+Next up: **Phase 1 / T1.2** — repositories + use cases (then T1.3 seed data).
 
 ## Build and run
 
