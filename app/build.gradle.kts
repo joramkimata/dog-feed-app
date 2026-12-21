@@ -36,6 +36,25 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests {
+            // Robolectric DAO tests need merged resources / AndroidManifest.
+            isIncludeAndroidResources = true
+        }
+    }
+}
+
+ksp {
+    // Room exports each schema version as JSON here; commit app/schemas/ to the repo.
+    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.incremental", "true")
+}
+
+// DAO tests mix SQL strftime('localtime') with java.time; pin the test JVM (and
+// the C tz SQLite reads) to UTC so results don't depend on the host timezone.
+tasks.withType<Test>().configureEach {
+    environment("TZ", "UTC")
 }
 
 dependencies {
@@ -50,5 +69,15 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    implementation(libs.androidx.room.paging)
+    ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.androidx.paging.common)
+    testImplementation(libs.androidx.arch.core.testing)
 }
