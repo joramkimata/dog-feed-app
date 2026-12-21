@@ -1,11 +1,20 @@
 package com.example.dogfeed.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.dogfeed.permissions.ReminderGate
+import com.example.dogfeed.permissions.gate
+import com.example.dogfeed.ui.onboarding.OnboardingScreen
+import com.example.dogfeed.ui.permissions.ReminderPermissionsViewModel
 import com.example.dogfeed.ui.editor.PetEditorPlaceholderScreen
 import com.example.dogfeed.ui.editor.ScheduleEditorPlaceholderScreen
 import com.example.dogfeed.ui.editor.LogSheetPlaceholderScreen
@@ -17,7 +26,21 @@ import com.example.dogfeed.ui.settings.SettingsPlaceholderScreen
 /** App entry point inside [com.example.dogfeed.ui.theme.DogFeedTheme]. */
 @Composable
 fun DogFeedApp() {
-    val navController = rememberNavController()
+    // T2.1 gate: the reminder engine cannot fire without the required
+    // permissions, so onboarding blocks the app until they are granted.
+    val permissionsViewModel: ReminderPermissionsViewModel = hiltViewModel()
+    val snapshot by permissionsViewModel.snapshot.collectAsState()
+    LaunchedEffect(Unit) { permissionsViewModel.refresh() }
+
+    if (snapshot.gate() == ReminderGate.NEEDS_SETUP) {
+        OnboardingScreen(onContinue = { permissionsViewModel.refresh() })
+        return
+    }
+    DogFeedNavGraph(navController = rememberNavController())
+}
+
+@Composable
+private fun DogFeedNavGraph(navController: NavHostController) {
     NavHost(navController = navController, startDestination = DogFeedRoutes.HOME) {
         composable(DogFeedRoutes.HOME) {
             HomePlaceholderScreen(

@@ -66,8 +66,27 @@ Phase 0 is complete and was verified running:
   Note: pulling the device DB for inspection needs the `-wal` file too
   (`run-as ... cat dogfeed.db-wal`), or recent inserts look missing.
 
-Next up: **Phase 2 / T2.x** — alarms and reminders (T2.1 scheduler,
-T2.2 replaces the no-op `ReminderScheduler` binding).
+- T2.1 (branch `t2.1-permissions-onboarding`, pending review) Permissions
+  and onboarding gate: `permissions/` — pure `PermissionSnapshot` + gate rule
+  (only POST_NOTIFICATIONS and exact alarms are *required*; battery
+  optimization is recommended, never blocking) and
+  `AndroidReminderPermissionChecker` (live status + Settings-intent builders).
+  `ui/onboarding/OnboardingScreen` is a full-screen gate (no bottom nav) with
+  honest copy per permission; `DogFeedApp` shows it until the gate is READY.
+  `ReminderPermissionsViewModel` re-reads status on every resume (the real
+  toggles live in system Settings); Settings placeholder gained a minimal
+  three-row status mirror (T3.5 owns the real design). Manifest declares
+  POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS;
+  USE_EXACT_ALARM deliberately not declared (auto-granted, so the deny path
+  could never be exercised; Play restricts it to alarm-clock apps — revisit
+  at store time). New dep: hilt-navigation-compose 1.2.0. 7 new pure-JVM gate
+  tests (87 total green). Walked on DogFeed_Test from a cleared install:
+  deny path (dialog denial keeps the gate, exact-alarms row opens the system
+  "Alarms & reminders" page) and grant path (all three granted → gate opens
+  to the app; Settings mirrors Allowed).
+
+Next up: **Phase 2 / T2.2** — the alarm scheduler replacing the no-op
+`ReminderScheduler` binding.
 
 ## Build and run
 
