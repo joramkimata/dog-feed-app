@@ -5,6 +5,7 @@ import com.example.dogfeed.data.local.entity.FeedingStatus
 import com.example.dogfeed.data.repository.LogRepository
 import com.example.dogfeed.data.repository.ScheduleRepository
 import com.example.dogfeed.domain.NextTriggerCalculator
+import com.example.dogfeed.domain.QuietHoursStore
 import com.example.dogfeed.domain.ReminderScheduler
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -16,7 +17,8 @@ import javax.inject.Inject
 
 /**
  * Marks unlogged past-due occurrences as [FeedingStatus.MISSED] and re-arms
- * every enabled schedule's alarm (T2.4).
+ * every enabled schedule's alarm (T2.4). Schedules inside [QuietHours] are
+ * skipped entirely — no reminder, no MISSED mark (T3.5).
  *
  * Past-due is decided from wall-clock occurrence times recomputed the same
  * DST-safe way as the alarm engine ([NextTriggerCalculator.pastOccurrencesBefore]),
@@ -46,6 +48,7 @@ class ReconcileMissedFeedings @Inject constructor(
     private val logRepository: LogRepository,
     private val scheduleRepository: ScheduleRepository,
     private val reminderScheduler: ReminderScheduler,
+    private val quietHoursStore: QuietHoursStore,
 ) {
     suspend operator fun invoke(
         now: LocalDateTime = LocalDateTime.now(),
@@ -62,9 +65,16 @@ class ReconcileMissedFeedings @Inject constructor(
 
         val knownOccurrences = logRepository.getLogsSince(windowStartMillis)
             .mapTo(mutableSetOf()) { it.scheduleId to it.plannedAt }
+        val quietHours = quietHoursStore.observe().first()
 
         val missed = mutableListOf<FeedingLog>()
         for (schedule in scheduleRepository.observeEnabledSchedules().first()) {
+            // Quiet hours (T3.5): the scheduler never reminds a schedule
+            // whose feeding time falls in the window, so the reconcile pass
+            // must never mark its occurrences MISSED either — the user opted
+            // out of both for that window. Wall-clock comparison, so DST
+            // transitions shift nothing.
+            if (quietHours.contains(schedule.timeOfDay)) continue
             for (occurrence in NextTriggerCalculator.pastOccurrencesBefore(schedule, now, WINDOW_DAYS)) {
                 val occurrenceMillis = occurrence.atZone(zone).toInstant().toEpochMilli()
                 if (occurrenceMillis > missedCutoff) continue

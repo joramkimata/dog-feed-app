@@ -6,10 +6,12 @@ import android.content.Intent
 import com.example.dogfeed.data.notifications.FeedingNotifier
 import com.example.dogfeed.data.repository.PetRepository
 import com.example.dogfeed.data.repository.ScheduleRepository
+import com.example.dogfeed.domain.QuietHoursStore
 import com.example.dogfeed.domain.ReminderScheduler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -40,6 +42,9 @@ class FeedingAlarmReceiver : BroadcastReceiver() {
     @Inject
     lateinit var feedingNotifier: FeedingNotifier
 
+    @Inject
+    lateinit var quietHoursStore: QuietHoursStore
+
     override fun onReceive(context: Context, intent: Intent) {
         val scheduleId = intent.getLongExtra(AndroidReminderScheduler.EXTRA_SCHEDULE_ID, -1L)
         if (scheduleId < 0) return
@@ -50,6 +55,16 @@ class FeedingAlarmReceiver : BroadcastReceiver() {
             try {
                 val schedule = scheduleRepository.getSchedule(scheduleId)
                 if (schedule == null || !schedule.enabled) return@launch
+                // Quiet hours (T3.5): the scheduler never arms a quiet
+                // schedule, but an alarm armed before a quiet-hours edit
+                // could still land here — suppress it as a second line of
+                // defence. reschedule() re-checks the window and stays
+                // disarmed until the schedule's time leaves it. Snoozes of
+                // non-quiet meals still fire: the user asked for them.
+                if (quietHoursStore.observe().first().contains(schedule.timeOfDay)) {
+                    reminderScheduler.reschedule(scheduleId)
+                    return@launch
+                }
                 val pet = petRepository.getPet(schedule.petId) ?: return@launch
                 feedingNotifier.postReminder(schedule, pet)
                 if (!snoozed) {

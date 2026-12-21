@@ -8,6 +8,8 @@ import android.os.Build
 import com.example.dogfeed.data.local.entity.FeedingSchedule
 import com.example.dogfeed.data.repository.ScheduleRepository
 import com.example.dogfeed.domain.NextTriggerCalculator
+import com.example.dogfeed.domain.QuietHours
+import com.example.dogfeed.domain.QuietHoursStore
 import com.example.dogfeed.domain.ReminderScheduler
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
@@ -30,19 +32,21 @@ import javax.inject.Singleton
 class AndroidReminderScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val scheduleRepository: ScheduleRepository,
+    private val quietHoursStore: QuietHoursStore,
 ) : ReminderScheduler {
 
     private val alarmManager = context.getSystemService(AlarmManager::class.java)
 
     override suspend fun rescheduleAll() {
         val now = LocalDateTime.now()
+        val quietHours = quietHoursStore.observe().first()
         // Cancel the recurring alarms we know about first — disabled
         // schedules keep their rows, so their stale alarms must go. Snooze
         // one-shots are deliberately left alone: they are short-lived and
         // their fire handler ignores disabled/deleted schedules, so an app
         // restart must not silently drop a pending reminder.
         scheduleRepository.observeAllSchedules().first().forEach { cancelRecurringAlarm(it.id) }
-        scheduleRepository.observeEnabledSchedules().first().forEach { armAlarm(it, now) }
+        scheduleRepository.observeEnabledSchedules().first().forEach { armAlarm(it, now, quietHours) }
     }
 
     override suspend fun reschedule(scheduleId: Long) {
@@ -50,7 +54,7 @@ class AndroidReminderScheduler @Inject constructor(
         // State changed (edit/toggle/delete/logged): drop any snooze too.
         cancelAlarm(scheduleId)
         if (schedule != null && schedule.enabled) {
-            armAlarm(schedule, LocalDateTime.now())
+            armAlarm(schedule, LocalDateTime.now(), quietHoursStore.observe().first())
         }
     }
 
@@ -70,7 +74,17 @@ class AndroidReminderScheduler @Inject constructor(
         setWakeupAlarm(triggerMillis, pendingIntent)
     }
 
-    private fun armAlarm(schedule: FeedingSchedule, now: LocalDateTime) {
+    private fun armAlarm(schedule: FeedingSchedule, now: LocalDateTime, quietHours: QuietHours) {
+        // Quiet hours (T3.5): a schedule whose feeding time falls in the
+        // window is never armed, so no reminder can fire inside it. The
+        // caller has already cancelled any stale alarm; the next arming pass
+        // (quiet-hours edit, app start, boot, worker) picks the schedule up
+        // again once its time leaves the window. Feeding times are fixed
+        // wall-clock values, so this suppresses every occurrence of the
+        // schedule, DST included — the window is compared before any
+        // instant resolution, exactly as NextTriggerCalculator rebuilds
+        // occurrences from wall-clock parts.
+        if (quietHours.contains(schedule.timeOfDay)) return
         val triggerMillis = NextTriggerCalculator.nextTriggerMillis(
             schedule = schedule,
             now = now,

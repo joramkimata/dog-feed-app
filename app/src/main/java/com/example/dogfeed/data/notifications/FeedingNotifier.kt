@@ -95,6 +95,29 @@ class FeedingNotifier @Inject constructor(
         notificationManager.cancel(scheduleId.toInt())
     }
 
+    /**
+     * Posts a clearly-labelled test reminder on the same channel real
+     * feeding reminders use (T3.5 "Send test notification"), so the button
+     * exercises the exact delivery path. No Feed now / Snooze actions — a
+     * test must not write logs. Returns false when Android would block the
+     * post (notifications disabled), so the UI can say so instead of
+     * failing silently.
+     */
+    fun postTestNotification(): Boolean {
+        ensureChannel()
+        if (!notificationManager.areNotificationsEnabled()) return false
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_paw)
+            .setContentTitle("DogFeed test notification")
+            .setContentText("If you can see this, feeding reminders are set up correctly.")
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(appPendingIntent())
+        notificationManager.notify(TEST_NOTIFICATION_ID, builder.build())
+        return true
+    }
+
     private fun appPendingIntent(): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_MAIN
@@ -142,5 +165,8 @@ class FeedingNotifier @Inject constructor(
         private const val REQUEST_CODE_OPEN_APP = 100
         private const val REQUEST_CODE_FEED_NOW = 200_000
         private const val REQUEST_CODE_SNOOZE = 300_000
+
+        /** Fixed id for the Settings test notification, far from autoincrement schedule ids. */
+        const val TEST_NOTIFICATION_ID = 1_000_000
     }
 }

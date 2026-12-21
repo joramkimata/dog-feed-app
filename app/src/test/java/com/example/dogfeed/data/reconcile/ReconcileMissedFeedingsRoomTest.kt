@@ -9,6 +9,7 @@ import com.example.dogfeed.data.local.entity.Pet
 import com.example.dogfeed.data.repository.DefaultLogRepository
 import com.example.dogfeed.data.repository.DefaultPetRepository
 import com.example.dogfeed.data.repository.DefaultScheduleRepository
+import com.example.dogfeed.domain.FakeQuietHoursStore
 import com.example.dogfeed.domain.FakeReminderScheduler
 import com.example.dogfeed.domain.usecase.LogFeed
 import com.example.dogfeed.domain.usecase.LogFeedRequest
@@ -52,7 +53,9 @@ class ReconcileMissedFeedingsRoomTest : BaseDaoTest() {
         logRepository = DefaultLogRepository(logDao)
         scheduleRepository = DefaultScheduleRepository(scheduleDao)
         reminderScheduler = FakeReminderScheduler()
-        reconcile = ReconcileMissedFeedings(logRepository, scheduleRepository, reminderScheduler)
+        reconcile = ReconcileMissedFeedings(
+            logRepository, scheduleRepository, reminderScheduler, FakeQuietHoursStore(),
+        )
         logFeed = LogFeed(logRepository, scheduleRepository, reminderScheduler)
     }
 
