@@ -85,7 +85,7 @@ Phase 0 is complete and was verified running:
   "Alarms & reminders" page) and grant path (all three granted → gate opens
   to the app; Settings mirrors Allowed).
 
-- T2.2 (branch `t2.2-alarm-scheduler`, pending review) Exact-alarm scheduler:
+- T2.2 (branch `t2.2-alarm-scheduler`, PR #5 merged) Exact-alarm scheduler:
   `domain/NextTriggerCalculator` — pure, DST-safe occurrence math extracted
   from `ObserveNextFeed` (wall-clock rebuild + `ZonedDateTime` resolution,
   never fixed 86400s offsets; spring-forward gaps resolve to the first
@@ -104,9 +104,36 @@ Phase 0 is complete and was verified running:
   alarms armed matching the 5 seeded schedules; after `adb reboot` (app NOT
   launched) the boot receiver re-armed all 5 with fresh handles.
 
-Next up: **Phase 2 / T2.3** — feeding notifications fired from
-`FeedingAlarmReceiver` (channel, POST_NOTIFICATIONS runtime re-check,
-marking LATE/MISSED on missed feeds is T2.4's reconcile worker).
+- T2.3 (branch `t2.3-notifications`) Feeding reminder notifications:
+  `data/notifications/ReminderTexts` — pure text composition (`mealLabel`
+  derived from time of day: <11:00 Breakfast, <17:00 Lunch, else Dinner —
+  the model has no meal-name field; `reminderTitle` = "Bella · Dinner · 180 g",
+  `reminderBody` = "Scheduled for 18:00"); `NextTriggerCalculator.snoozeTriggerMillis`
+  for the +15m math. `data/notifications/FeedingNotifier` owns channel
+  `feeding_reminders` (IMPORTANCE_HIGH, ensured at app start) and composes the
+  reminder: BigPictureStyle with the pet photo when `Pet.photoUri` resolves
+  (always null in seed → falls back to the adaptive launcher icon rendered to
+  a Bitmap via Canvas; no photo pipeline yet), AUTO_CANCEL, tap → MainActivity,
+  and two actions routed to `data/reminder/FeedingActionReceiver`:
+  **Feed now** → `LogFeed(FED)` (whose `onFeedLogged` consumes the occurrence
+  and arms the next) + cancel the notification; **Snooze 15m** →
+  `ReminderScheduler.snooze(id)` (new seam method) posting a one-shot exact
+  alarm on a *separate* PendingIntent (tag `action.SNOOZE_FIRED`) so the
+  recurring alarm is never clobbered. `FeedingAlarmReceiver` now posts the
+  reminder and, for the plain firing only, arms the next occurrence; the
+  snooze re-fire just re-posts. Gotcha found on device: `rescheduleAll`
+  (every app start / boot / update) originally cancelled snooze one-shots
+  too, silently dropping a pending snooze — it now cancels recurring alarms
+  only. 10 new pure-JVM tests (108 total green). Verified on DogFeed_Test
+  with schedules inserted 1–2 min ahead via direct DB edit: both notifications
+  fired with correct title/body/actions; Feed now logged a FED row
+  (plannedAt 17:51:04, actualAt 17:51:36.9) and re-armed; Snooze armed
+  +15m exact (exactAllowReason=permission) and **survived a full process
+  restart** (SIGKILL + relaunch, snooze handle unchanged); lock-screen
+  heads-up verified with `lock_screen_show_notifications=1`.
+
+Next up: **Phase 2 / T2.4** — missed-feed reconcile worker (marking
+LATE/MISSED on missed feeds).
 
 ## Build and run
 

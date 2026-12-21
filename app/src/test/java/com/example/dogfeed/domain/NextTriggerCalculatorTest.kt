@@ -171,4 +171,41 @@ class NextTriggerCalculatorTest {
             NextTriggerCalculator.nextTriggerMillis(sundays730, now, ny),
         )
     }
+
+    @Test
+    fun `plain snooze adds fifteen minutes when no transition is near`() {
+        // 2026-12-21 is deep inside EST (-05:00), so 17:45 + 15 min is
+        // 18:00 New York wall clock == 23:00 UTC.
+        val now = LocalDateTime.of(2026, 12, 21, 17, 45) // NY wall clock
+        assertEquals(
+            millis("2026-12-21T23:00:00Z"),
+            NextTriggerCalculator.snoozeTriggerMillis(now, ny),
+        )
+    }
+
+    @Test
+    fun `snooze across the spring forward gap shifts past the missing wall clock`() {
+        // 01:50 + 15 min = wall clock 02:05, which does not exist on
+        // 2026-03-08 (clocks jump 02:00 EST -> 03:00 EDT). atZone resolves
+        // the gap by shifting past it, landing on 03:05 EDT (-04:00),
+        // which equals 07:05 UTC either way the offset is chosen.
+        val now = LocalDateTime.of(2026, 3, 8, 1, 50) // NY wall clock, EST
+        assertEquals(
+            millis("2026-03-08T07:05:00Z"),
+            NextTriggerCalculator.snoozeTriggerMillis(now, ny),
+        )
+    }
+
+    @Test
+    fun `snooze into the fall back overlap keeps the earlier offset`() {
+        // 00:50 + 15 min = wall clock 01:05, which happens twice on
+        // 2026-11-01 (01:05 EDT, then 01:05 EST). atZone resolves an
+        // overlap with the earlier offset, so the snooze lands on the
+        // first pass, 01:05-04:00 == 05:05 UTC (not 06:05Z).
+        val now = LocalDateTime.of(2026, 11, 1, 0, 50) // NY wall clock, EDT
+        assertEquals(
+            millis("2026-11-01T05:05:00Z"),
+            NextTriggerCalculator.snoozeTriggerMillis(now, ny),
+        )
+    }
 }

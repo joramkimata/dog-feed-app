@@ -202,6 +202,13 @@ class FakeReminderScheduler : ReminderScheduler {
     /** Schedule ids passed to [onFeedLogged] (null = ad-hoc meal), in call order. */
     val onFeedLoggedCalls = mutableListOf<Long?>()
 
+    /** Schedule ids passed to [snooze], in call order. */
+    val snoozeCalls = mutableListOf<Long>()
+
+    override suspend fun snooze(scheduleId: Long) {
+        snoozeCalls += scheduleId
+    }
+
     override suspend fun rescheduleAll() {
         rescheduleAllCalls += Unit
     }

@@ -36,16 +36,18 @@ class AndroidReminderScheduler @Inject constructor(
 
     override suspend fun rescheduleAll() {
         val now = LocalDateTime.now()
-        // Cancel everything we know about first — disabled schedules keep
-        // their rows, so their stale alarms must go. Alarms of schedules
-        // deleted since the last arm are handled defensively by
-        // [FeedingAlarmReceiver] (unknown id -> no-op).
-        scheduleRepository.observeAllSchedules().first().forEach { cancelAlarm(it.id) }
+        // Cancel the recurring alarms we know about first — disabled
+        // schedules keep their rows, so their stale alarms must go. Snooze
+        // one-shots are deliberately left alone: they are short-lived and
+        // their fire handler ignores disabled/deleted schedules, so an app
+        // restart must not silently drop a pending reminder.
+        scheduleRepository.observeAllSchedules().first().forEach { cancelRecurringAlarm(it.id) }
         scheduleRepository.observeEnabledSchedules().first().forEach { armAlarm(it, now) }
     }
 
     override suspend fun reschedule(scheduleId: Long) {
         val schedule = scheduleRepository.getSchedule(scheduleId)
+        // State changed (edit/toggle/delete/logged): drop any snooze too.
         cancelAlarm(scheduleId)
         if (schedule != null && schedule.enabled) {
             armAlarm(schedule, LocalDateTime.now())
@@ -58,6 +60,16 @@ class AndroidReminderScheduler @Inject constructor(
         if (scheduleId == null) rescheduleAll() else reschedule(scheduleId)
     }
 
+    override suspend fun snooze(scheduleId: Long) {
+        val triggerMillis = NextTriggerCalculator.snoozeTriggerMillis(
+            now = LocalDateTime.now(),
+            zone = ZoneId.systemDefault(),
+        )
+        val pendingIntent = snoozePendingIntentFor(scheduleId)
+        alarmManager.cancel(pendingIntent)
+        setWakeupAlarm(triggerMillis, pendingIntent)
+    }
+
     private fun armAlarm(schedule: FeedingSchedule, now: LocalDateTime) {
         val triggerMillis = NextTriggerCalculator.nextTriggerMillis(
             schedule = schedule,
@@ -66,6 +78,10 @@ class AndroidReminderScheduler @Inject constructor(
         ) ?: return // Empty repeatDays: nothing to arm.
         val pendingIntent = pendingIntentFor(schedule.id)
         alarmManager.cancel(pendingIntent)
+        setWakeupAlarm(triggerMillis, pendingIntent)
+    }
+
+    private fun setWakeupAlarm(triggerMillis: Long, pendingIntent: PendingIntent) {
         if (canScheduleExact()) {
             alarmManager.setExactAndAllowWhileIdle(
                 AlarmManager.RTC_WAKEUP,
@@ -84,7 +100,16 @@ class AndroidReminderScheduler @Inject constructor(
     }
 
     private fun cancelAlarm(scheduleId: Long) {
+        cancelRecurringAlarm(scheduleId)
+        cancelSnoozeAlarm(scheduleId)
+    }
+
+    private fun cancelRecurringAlarm(scheduleId: Long) {
         alarmManager.cancel(pendingIntentFor(scheduleId))
+    }
+
+    private fun cancelSnoozeAlarm(scheduleId: Long) {
+        alarmManager.cancel(snoozePendingIntentFor(scheduleId))
     }
 
     private fun canScheduleExact(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
@@ -105,8 +130,27 @@ class AndroidReminderScheduler @Inject constructor(
         )
     }
 
+    /**
+     * The snooze one-shot targets the same receiver but is a distinct
+     * PendingIntent (own action + negative request code), so arming or
+     * cancelling it never touches the occurrence alarm.
+     */
+    private fun snoozePendingIntentFor(scheduleId: Long): PendingIntent {
+        val intent = Intent(context, FeedingAlarmReceiver::class.java).apply {
+            action = ACTION_SNOOZE_FIRED
+            putExtra(EXTRA_SCHEDULE_ID, scheduleId)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            (-scheduleId).toInt(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     companion object {
         const val ACTION_FEEDING_ALARM_FIRED = "com.example.dogfeed.action.FEEDING_ALARM_FIRED"
+        const val ACTION_SNOOZE_FIRED = "com.example.dogfeed.action.SNOOZE_FIRED"
         const val EXTRA_SCHEDULE_ID = "scheduleId"
     }
 }

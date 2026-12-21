@@ -16,8 +16,8 @@ import javax.inject.Inject
  * - write a new log: tied to a schedule ([LogFeedRequest.scheduleId], whose
  *   pet and time-of-day win) or ad-hoc (pet + [LogFeedRequest.at] as planned).
  *
- * The reminder-alarm side (T2.3 "Feed now" cancels the pending alarm) plugs
- * into [ReminderScheduler.onFeedLogged]; T1.2 ships the no-op binding.
+ * The reminder-alarm side plugs into [ReminderScheduler.onFeedLogged], which
+ * cancels the consumed occurrence's alarm and arms the next one (T2.2+).
  */
 class LogFeed @Inject constructor(
     private val logRepository: LogRepository,

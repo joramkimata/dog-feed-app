@@ -14,6 +14,12 @@ interface ReminderScheduler {
 
     /** A feeding was just logged; cancel or shift the schedule's pending alarm. */
     suspend fun onFeedLogged(scheduleId: Long?)
+
+    /**
+     * Re-fire the schedule's pending reminder in 15 minutes with a one-shot
+     * alarm that never clobbers the occurrence alarm (separate PendingIntent).
+     */
+    suspend fun snooze(scheduleId: Long)
 }
 
 
