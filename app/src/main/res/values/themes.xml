@@ -1,0 +1,8 @@
+<resources>
+    <!-- Window/splash background only; the real theme is Compose (DogFeedTheme).
+         statusBarColor is intentionally not set: edge-to-edge is enforced at
+         targetSdk 36. -->
+    <style name="Theme.DogFeed" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFFBF3</item>
+    </style>
+</resources>
