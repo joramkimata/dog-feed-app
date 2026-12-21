@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Needed to offer the battery-optimization allowlist dialog. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- The OS clears armed alarms on reboot/app update; the receiver
+         re-arms every enabled schedule from the DB. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".DogFeedApplication"
@@ -26,6 +29,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Boot/update reconcile. MY_PACKAGE_REPLACED is not delivered to
+             direct-boot-aware receivers on locked boot; covered by re-arming
+             on app start too. -->
+        <receiver
+            android:name=".data.reminder.AlarmRescheduleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Per-schedule exact alarm; T2.3 adds notification posting. -->
+        <receiver
+            android:name=".data.reminder.FeedingAlarmReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
