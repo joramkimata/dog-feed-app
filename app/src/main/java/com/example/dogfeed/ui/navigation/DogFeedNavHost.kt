@@ -19,7 +19,7 @@ import com.example.dogfeed.ui.editor.PetEditorPlaceholderScreen
 import com.example.dogfeed.ui.editor.ScheduleEditorPlaceholderScreen
 import com.example.dogfeed.ui.editor.LogSheetPlaceholderScreen
 import com.example.dogfeed.ui.history.HistoryPlaceholderScreen
-import com.example.dogfeed.ui.home.HomePlaceholderScreen
+import com.example.dogfeed.ui.home.HomeScreen
 import com.example.dogfeed.ui.pets.PetsPlaceholderScreen
 import com.example.dogfeed.ui.settings.SettingsPlaceholderScreen
 
@@ -43,11 +43,10 @@ fun DogFeedApp() {
 private fun DogFeedNavGraph(navController: NavHostController) {
     NavHost(navController = navController, startDestination = DogFeedRoutes.HOME) {
         composable(DogFeedRoutes.HOME) {
-            HomePlaceholderScreen(
+            HomeScreen(
                 onTabSelected = { navController.navigateToTab(it) },
-                onNewSchedule = { navController.navigate(DogFeedRoutes.scheduleEditor()) },
                 onNewPet = { navController.navigate(DogFeedRoutes.petEditor()) },
-                onLogFed = { navController.navigate(DogFeedRoutes.LOG_SHEET) },
+                onNewSchedule = { navController.navigate(DogFeedRoutes.scheduleEditor()) },
             )
         }
         composable(DogFeedRoutes.PETS) {

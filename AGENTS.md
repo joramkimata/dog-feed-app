@@ -218,6 +218,26 @@ their coordinates or pixel-scanning a screenshot, not by dump text alone.
   machine-specific; revisit before CI or cloud machines.
 - Application/package is still `com.example.dogfeed` (rename pending, see below).
 
+## Phase 3 UI gotchas (from T3.1 — keep appending)
+
+- `TimelineItem` carries no `actualAt` (it is only built inside
+  `ObserveTodayTimeline`). Home synthesizes a logId→actual-time map from
+  `logRepository.observeTimeline(today)` for its "Fed at HH:mm" sub-line;
+  don't grow the shared domain model per screen.
+- `FeedingLog` has no portion column: portions always come from the joined
+  schedule, and ad-hoc logs have none (the log sheet shows portion read-only).
+  Storing a portion for ad-hoc meals needs a schema migration.
+- No `kotlinx-coroutines-test`/Turbine in the version catalog. ViewModel tests
+  run on Robolectric — `ui/home/HomeViewModelTest.kt` is the template:
+  `viewModelScope` rides the main-looper dispatcher, tests run on that thread,
+  and a small `awaitState` helper idles the looper between polls instead of a
+  test scheduler.
+- Compose BOM 2026.12.00: plain `FilterChip` is stable (no opt-in needed), but
+  `ModalBottomSheet` still requires `@OptIn(ExperimentalMaterial3Api::class)`.
+- The shared `StatusPill` covers `FeedStatus` only (no MISSED). Home renders
+  MISSED through the local pill in `ui/home/TimelineStatusPill.kt`; a later
+  phase can fold MISSED into the shared palette and delete that file.
+
 ## Workflow rule (user-mandated — follow for every task)
 
 After completing any task: build, install, run on the emulator, verify the result

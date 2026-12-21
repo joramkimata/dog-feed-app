@@ -1,0 +1,387 @@
+package com.example.dogfeed.ui.home
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.example.dogfeed.data.local.entity.FeedingStatus
+import com.example.dogfeed.domain.model.TimelineItem
+import com.example.dogfeed.ui.components.CountdownRing
+import com.example.dogfeed.ui.components.DogFeedNavScaffold
+import com.example.dogfeed.ui.components.DogFeedTab
+import com.example.dogfeed.ui.components.EmptyState
+import com.example.dogfeed.ui.components.PawIcon
+import com.example.dogfeed.ui.theme.LocalDogFeedStatusColors
+
+/** Mockup's ring track on the primary-filled hero card; no theme token for it. */
+private val HeroRingTrack = Color(0xFFA98A4A)
+
+/**
+ * Home dashboard (mockup 01): hero next-feeding card, today's timeline with
+ * quick-log, streak card, and the "Log fed" extended FAB with its bottom
+ * sheet. Rows and the sheet write through [HomeViewModel], whose Room-backed
+ * flows refresh the screen the moment a log lands.
+ */
+@Composable
+fun HomeScreen(
+    onTabSelected: (DogFeedTab) -> Unit,
+    onNewPet: () -> Unit,
+    onNewSchedule: () -> Unit,
+    viewModel: HomeViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsState()
+    var sheetOpen by remember { mutableStateOf(false) }
+    var quickLogItem by remember { mutableStateOf<TimelineItem?>(null) }
+
+    DogFeedNavScaffold(
+        currentTab = DogFeedTab.HOME,
+        onTabSelected = onTabSelected,
+        title = "DogFeed",
+        topBarActions = {
+            state.avatarInitial?.let { initial ->
+                Surface(
+                    modifier = Modifier
+                        .padding(end = 16.dp)
+                        .size(32.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Text(
+                            text = initial,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+        },
+        floatingActionButton = {
+            // Logging needs at least one pet to attach the meal to.
+            if (state.pets.isNotEmpty()) {
+                ExtendedFloatingActionButton(
+                    onClick = { sheetOpen = true },
+                    icon = { PawIcon(modifier = Modifier.size(20.dp), contentDescription = null) },
+                    text = { Text("Log fed") },
+                )
+            }
+        },
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize(),
+        ) {
+            if (state.isEmpty) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    if (state.pets.isEmpty()) {
+                        EmptyState(
+                            title = "No pets yet",
+                            message = "Add your first dog to start getting feeding reminders.",
+                            actionLabel = "Add a pet",
+                            onAction = onNewPet,
+                        )
+                    } else {
+                        EmptyState(
+                            title = "No feeding schedule",
+                            message = "${state.pets.first().name} has no mealtimes yet. " +
+                                "Add a schedule to get reminders.",
+                            actionLabel = "Add a schedule",
+                            onAction = onNewSchedule,
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 8.dp,
+                        bottom = 96.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "hero") {
+                        HeroCard(state)
+                    }
+                    item(key = "today-header") {
+                        Text(
+                            text = "Today",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 8.dp, top = 8.dp),
+                        )
+                    }
+                    items(state.timeline, key = { item ->
+                        item.logId?.let { "log-$it" }
+                            ?: "upcoming-${item.scheduleId}-${item.plannedAtMillis}"
+                    }) { item ->
+                        TimelineRow(
+                            item = item,
+                            state = state,
+                            onClick = { quickLogItem = item },
+                        )
+                    }
+                    if (state.showStreak) {
+                        item(key = "streak") {
+                            StreakCard(state)
+                        }
+                    }
+                }
+            }
+
+            quickLogItem?.let { item ->
+                QuickLogDialog(
+                    item = item,
+                    state = state,
+                    onFed = {
+                        viewModel.quickLog(item, FeedingStatus.FED)
+                        quickLogItem = null
+                    },
+                    onSkipped = {
+                        viewModel.quickLog(item, FeedingStatus.SKIPPED)
+                        quickLogItem = null
+                    },
+                    onDismiss = { quickLogItem = null },
+                )
+            }
+        }
+
+        if (sheetOpen && state.pets.isNotEmpty()) {
+            LogFeedSheet(
+                pets = state.pets,
+                schedules = state.schedules,
+                onDismiss = { sheetOpen = false },
+                onSave = { petId, scheduleId, status, note ->
+                    viewModel.logFed(petId, scheduleId, status, note)
+                    sheetOpen = false
+                },
+            )
+        }
+    }
+}
+
+/** Primary-filled hero card: next feeding, countdown, portion line, progress ring. */
+@Composable
+private fun HeroCard(state: HomeUiState, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = scheme.primary,
+        contentColor = scheme.onPrimary,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = "NEXT FEEDING",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onPrimaryContainer,
+                )
+                Text(
+                    text = state.heroTitle.orEmpty(),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = state.countdownText,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onPrimary,
+                    maxLines = 1,
+                )
+                Text(
+                    text = state.heroDetail.orEmpty(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onPrimaryContainer,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            CountdownRing(
+                progress = state.ringProgress,
+                modifier = Modifier
+                    .padding(start = 12.dp)
+                    .size(68.dp),
+                trackColor = HeroRingTrack,
+                progressColor = scheme.primaryContainer,
+            )
+        }
+    }
+}
+
+/** One timeline row: time, meal, portion/outcome sub-line, status pill; tap to quick-log. */
+@Composable
+private fun TimelineRow(
+    item: TimelineItem,
+    state: HomeUiState,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = scheme.outlineVariant,
+                shape = RoundedCornerShape(18.dp),
+            )
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = scheme.surface,
+    ) {
+        Row(
+            modifier = Modifier
+                .height(72.dp)
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = HomeUiState.formatTime(item.plannedAtMillis),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row {
+                    Text(
+                        text = HomeUiState.rowTitle(item, state.multiPetToday),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = " · ",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = HomeUiState.rowSubLine(
+                            item,
+                            item.logId?.let { state.actualAtByLogId[it] },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            TimelineStatusPill(
+                status = item.status,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    }
+}
+
+/** Green streak card (mockup): paw, "7-day streak!", pet-specific subtitle. */
+@Composable
+private fun StreakCard(state: HomeUiState, modifier: Modifier = Modifier) {
+    val fed = LocalDogFeedStatusColors.current.fed
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = fed.container,
+        contentColor = fed.content,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            PawIcon(
+                modifier = Modifier.size(24.dp),
+                tint = fed.content,
+                contentDescription = null,
+            )
+            Column {
+                Text(
+                    text = state.streakTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = fed.content,
+                )
+                Text(
+                    text = state.streakSubtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = fed.content,
+                )
+            }
+        }
+    }
+}
+
+/** Row-tap dialog: log the feeding as Fed or Skipped (mockup quick-log). */
+@Composable
+private fun QuickLogDialog(
+    item: TimelineItem,
+    state: HomeUiState,
+    onFed: () -> Unit,
+    onSkipped: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                "${HomeUiState.rowTitle(item, state.multiPetToday)} · " +
+                    HomeUiState.formatTime(item.plannedAtMillis),
+            )
+        },
+        text = { Text("Log this feeding as") },
+        confirmButton = {
+            TextButton(onClick = onFed) { Text("Fed") }
+        },
+        dismissButton = {
+            TextButton(onClick = onSkipped) { Text("Skipped") }
+        },
+    )
+}
