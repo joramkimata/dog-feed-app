@@ -36,8 +36,9 @@ class ReconcileMissedFeedingsTest {
     private val logRepository = FakeLogRepository()
     private val scheduleRepository = FakeScheduleRepository()
     private val reminderScheduler = FakeReminderScheduler()
+    private val quietHoursStore = FakeQuietHoursStore()
     private val reconcileMissedFeedings =
-        ReconcileMissedFeedings(logRepository, scheduleRepository, reminderScheduler)
+        ReconcileMissedFeedings(logRepository, scheduleRepository, reminderScheduler, quietHoursStore)
 
     private val utc: ZoneId = ZoneId.of("UTC")
 
@@ -178,7 +179,9 @@ class ReconcileMissedFeedingsTest {
                 return inner.getLogsSince(fromMillis, petId)
             }
         }
-        val reconcile = ReconcileMissedFeedings(slowLogs, scheduleRepository, reminderScheduler)
+        val reconcile = ReconcileMissedFeedings(
+            slowLogs, scheduleRepository, reminderScheduler, quietHoursStore,
+        )
 
         val results = awaitAll(
             async { reconcile(now = now, zone = utc) },
@@ -251,5 +254,85 @@ class ReconcileMissedFeedingsTest {
             utcMillis("2026-10-31T05:30:00Z"),
             logRepository.insertedLogs[1].plannedAt,
         )
+    }
+
+    // --- Quiet hours (T3.5) -------------------------------------------------
+    // The shared FakeQuietHoursStore defaults to QuietHours.DEFAULT
+    // (disabled), so every test above already proves the disabled path is
+    // unchanged; these prove the enabled path suppresses marking.
+
+    @Test
+    fun `quiet hours suppress missed-marking for schedules inside the window`() = runBlocking {
+        scheduleRepository.seed(
+            schedule(id = 10L, petId = 1L, timeOfDay = LocalTime.of(23, 0)),
+        )
+        quietHoursStore.set(
+            QuietHours(enabled = true, start = LocalTime.of(22, 0), end = LocalTime.of(6, 0)),
+        )
+        val now = LocalDateTime.of(2026, 12, 21, 20, 0)
+
+        val result = reconcileMissedFeedings(now = now, zone = utc)
+
+        // The 23:00 feeding sits inside the quiet window: the scheduler
+        // never reminds it, so the pass must never mark it MISSED either.
+        assertEquals(0, result.markedMissed)
+        assertEquals(0, logRepository.insertedLogs.size)
+        // The trailing rescheduleAll still runs — quiet hours change the
+        // alarm plan, not the healing pass.
+        assertEquals(1, reminderScheduler.rescheduleAllCalls.size)
+    }
+
+    @Test
+    fun `quiet hours skip only the schedules inside the window`() = runBlocking {
+        scheduleRepository.seed(
+            schedule(id = 10L, petId = 1L, timeOfDay = LocalTime.of(23, 0)), // quiet
+            schedule(id = 11L, petId = 1L, timeOfDay = LocalTime.of(18, 0)), // not quiet
+        )
+        quietHoursStore.set(
+            QuietHours(enabled = true, start = LocalTime.of(22, 0), end = LocalTime.of(6, 0)),
+        )
+        val now = LocalDateTime.of(2026, 12, 21, 20, 0)
+
+        val result = reconcileMissedFeedings(now = now, zone = utc)
+
+        // Daily schedule over the inclusive eight-day window: only the
+        // 18:00 one marks; the 23:00 one stays untouched.
+        assertEquals(8, result.markedMissed)
+        assertTrue(logRepository.insertedLogs.all { it.scheduleId == 11L })
+    }
+
+    @Test
+    fun `wrap-around window suppresses the early-morning schedule too`() = runBlocking {
+        scheduleRepository.seed(
+            schedule(id = 10L, petId = 1L, timeOfDay = LocalTime.of(5, 0)),
+        )
+        quietHoursStore.set(
+            QuietHours(enabled = true, start = LocalTime.of(22, 0), end = LocalTime.of(6, 0)),
+        )
+        val now = LocalDateTime.of(2026, 12, 21, 20, 0)
+
+        val result = reconcileMissedFeedings(now = now, zone = utc)
+
+        // 05:00 is inside the 22:00-06:00 wrap window.
+        assertEquals(0, result.markedMissed)
+    }
+
+    @Test
+    fun `quiet hours turned off again restores normal marking`() = runBlocking {
+        scheduleRepository.seed(
+            schedule(id = 10L, petId = 1L, timeOfDay = LocalTime.of(23, 0)),
+        )
+        quietHoursStore.set(
+            QuietHours(enabled = true, start = LocalTime.of(22, 0), end = LocalTime.of(6, 0)),
+        )
+        quietHoursStore.set(QuietHours.DEFAULT) // user switches quiet hours off
+        val now = LocalDateTime.of(2026, 12, 21, 20, 0)
+
+        val result = reconcileMissedFeedings(now = now, zone = utc)
+
+        // 23:00 daily at 20:00 `now`: today's occurrence hasn't happened
+        // yet, so the window contributes the 7 past days (the 18:00 helper
+        // schedules get 8 because today's 18:00 is already past).
+        assertEquals(7, result.markedMissed)
     }
 }
