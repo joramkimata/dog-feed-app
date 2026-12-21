@@ -1,6 +1,7 @@
 package com.example.dogfeed.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
@@ -207,5 +208,81 @@ class NextTriggerCalculatorTest {
             millis("2026-11-01T05:05:00Z"),
             NextTriggerCalculator.snoozeTriggerMillis(now, ny),
         )
+    }
+
+    @Test
+    fun `a daily schedule lists the full seven day window newest first`() {
+        // Offsets 0..7 span eight calendar days (today plus seven back),
+        // and every 07:00 firing before noon lies inside the window.
+        val daily7am = schedule(id = 20L, timeOfDay = LocalTime.of(7, 0))
+        val now = LocalDateTime.of(2026, 12, 23, 12, 0) // Wednesday noon
+
+        assertEquals(
+            listOf(
+                LocalDateTime.of(2026, 12, 23, 7, 0),
+                LocalDateTime.of(2026, 12, 22, 7, 0),
+                LocalDateTime.of(2026, 12, 21, 7, 0),
+                LocalDateTime.of(2026, 12, 20, 7, 0),
+                LocalDateTime.of(2026, 12, 19, 7, 0),
+                LocalDateTime.of(2026, 12, 18, 7, 0),
+                LocalDateTime.of(2026, 12, 17, 7, 0),
+                LocalDateTime.of(2026, 12, 16, 7, 0),
+            ),
+            NextTriggerCalculator.pastOccurrencesBefore(daily7am, now),
+        )
+    }
+
+    @Test
+    fun `an occurrence later today than now is not in the past window`() {
+        // Today's 07:00 has not happened yet at 06:00, so only the seven
+        // earlier days remain: seven occurrences, not eight.
+        val daily7am = schedule(id = 21L, timeOfDay = LocalTime.of(7, 0))
+        val now = LocalDateTime.of(2026, 12, 23, 6, 0)
+
+        val occurrences = NextTriggerCalculator.pastOccurrencesBefore(daily7am, now)
+
+        assertEquals(7, occurrences.size)
+        assertEquals(LocalDateTime.of(2026, 12, 22, 7, 0), occurrences.first())
+    }
+
+    @Test
+    fun `an occurrence exactly at now is excluded from the past window`() {
+        val daily7am = schedule(id = 22L, timeOfDay = LocalTime.of(7, 0))
+        val now = LocalDateTime.of(2026, 12, 23, 7, 0) // exactly today's firing time
+
+        val occurrences = NextTriggerCalculator.pastOccurrencesBefore(daily7am, now)
+
+        assertEquals(7, occurrences.size) // strictly-before drops today's
+        assertEquals(LocalDateTime.of(2026, 12, 22, 7, 0), occurrences.first())
+    }
+
+    @Test
+    fun `a sunday only schedule matches only sunday inside the window`() {
+        // Window dates 12-21..12-14 contain exactly one Sunday: 12-20.
+        val sundays6pm = schedule(
+            id = 23L,
+            timeOfDay = LocalTime.of(18, 0),
+            repeatDays = SUNDAY_BIT,
+        )
+        val now = LocalDateTime.of(2026, 12, 21, 12, 0) // Monday
+
+        assertEquals(
+            listOf(LocalDateTime.of(2026, 12, 20, 18, 0)),
+            NextTriggerCalculator.pastOccurrencesBefore(sundays6pm, now),
+        )
+    }
+
+    @Test
+    fun `the past window stops seven days back`() {
+        // Offset 7 reaches 12-14; 12-13 is one day too far and must not
+        // appear even though it would also be a valid seven am slot.
+        val daily7am = schedule(id = 24L, timeOfDay = LocalTime.of(7, 0))
+        val now = LocalDateTime.of(2026, 12, 21, 12, 0)
+
+        val occurrences = NextTriggerCalculator.pastOccurrencesBefore(daily7am, now)
+
+        assertEquals(8, occurrences.size)
+        assertEquals(LocalDateTime.of(2026, 12, 14, 7, 0), occurrences.last())
+        assertFalse(occurrences.contains(LocalDateTime.of(2026, 12, 13, 7, 0)))
     }
 }

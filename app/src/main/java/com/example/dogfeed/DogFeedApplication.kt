@@ -1,8 +1,11 @@
 package com.example.dogfeed
 
 import android.app.Application
+import androidx.work.Configuration
+import androidx.hilt.work.HiltWorkerFactory
 import com.example.dogfeed.data.notifications.FeedingNotifier
 import com.example.dogfeed.data.seed.SeedDataSource
+import com.example.dogfeed.data.work.FeedingReconcileWork
 import com.example.dogfeed.domain.ReminderScheduler
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -12,7 +15,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltAndroidApp
-class DogFeedApplication : Application() {
+class DogFeedApplication : Application(), Configuration.Provider {
 
     @Inject
     lateinit var seedDataSource: SeedDataSource
@@ -23,7 +26,17 @@ class DogFeedApplication : Application() {
     @Inject
     lateinit var feedingNotifier: FeedingNotifier
 
+    @Inject
+    lateinit var workerFactory: HiltWorkerFactory
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    // Declaring this replaces WorkManager's default initializer, so workers
+    // get Hilt injection.
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(workerFactory)
+            .build()
 
     override fun onCreate() {
         super.onCreate()
@@ -35,6 +48,12 @@ class DogFeedApplication : Application() {
             // app update, and force-stop, and seeded schedules bypassed the
             // use cases that would have armed them.
             reminderScheduler.rescheduleAll()
+            // Daily MISSED-reconcile pass plus one per start (the one-per-start
+            // pass heals force-stop, which cancels this app's jobs OS-side).
+            // Enqueued only after seeding: the worker's first pass must not
+            // race the debug seed on a fresh install, or it would mark
+            // not-yet-seeded occurrences MISSED and duplicate the seed's rows.
+            FeedingReconcileWork.enqueue(this@DogFeedApplication)
         }
     }
 }

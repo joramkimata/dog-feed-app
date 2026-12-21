@@ -135,8 +135,51 @@ Phase 0 is complete and was verified running:
   the keyguard with content). Note: `am force-stop` cancels the app's alarms
   OS-side, so restart tests must SIGKILL via `run-as`, not force-stop.
 
-Next up: **Phase 2 / T2.4** — missed-feed reconcile worker (marking
-LATE/MISSED on missed feeds).
+- T2.4 (branch `t2.4-missed-detection`) Missed-feeding detection & reconcile
+  worker: `NextTriggerCalculator.pastOccurrencesBefore` recomputes past-due
+  occurrences the DST-safe way (wall clock rebuilt per date, 7-day window,
+  newest first); `domain/usecase/ReconcileMissedFeedings` marks every unlogged
+  occurrence older than a 30-min grace period MISSED (`actualAt = null`;
+  MISSED is stored, UPCOMING stays derived), suppresses occurrences that
+  already have any log row, and always finishes with `rescheduleAll()` so the
+  same worker heals the force-stop edge (the OS drops this app's alarms/jobs
+  on force-stop). The use case is wrapped in a process-level `Mutex` — the
+  one-shot and daily passes both fire at app start and would otherwise read
+  the log table before either inserts (found on device: double-marked rows).
+  `data/work/ReconcileFeedingWorker` (`@HiltWorker`) runs it;
+  `data/work/FeedingReconcileWork.enqueue` keeps a unique daily periodic job
+  plus a unique one-per-start one-shot (REPLACE). `DogFeedApplication`
+  implements `Configuration.Provider` (HiltWorkerFactory) and enqueues the
+  work **after** `seedIfEmpty()` + `rescheduleAll()` — enqueueing it earlier
+  let the first pass race the async debug seed on fresh installs (schedules
+  written, logs not yet → 14 bogus MISSED rows duplicating the seed's).
+  `LogFeed` now converts an existing MISSED row in place instead of inserting
+  a duplicate. New deps: work-runtime-ktx 2.10.3, hilt-work 1.2.0 (+compiler).
+  **Gotcha (cost a debug cycle):** work-runtime 2.10.3's
+  `WorkManagerInitializer` initializes WorkManager with default configuration
+  *before* `Application.onCreate` and ignores `Configuration.Provider`, so the
+  Hilt factory was never consulted (`NoSuchMethodException` on the worker
+  ctor, jobs FAILED with 0 attempts). Fix: manifest
+  `tools:node="remove"` for `WorkManagerInitializer` inside the androidx.startup
+  `InitializationProvider` (keep the provider — emoji2/lifecycle-process/
+  profileinstaller initializers live there too). 18 new tests (126 total
+  green): pure-JVM reconcile suite incl. NY spring-forward/fall-back and a
+  concurrent-pass Mutex regression, 5 `pastOccurrencesBefore` tests, and a
+  Robolectric real-Room suite that asserts the actual `observeTimeline` query
+  surfaces the MISSED row. Verified on DogFeed_Test by backdating (deleting
+  yesterday's 5 seed logs in the pulled DB, app SIGKILLed, no clock change):
+  first concurrent pass marked exactly those 5, second marked 0, a third
+  restart pass left the full `feeding_logs` dump byte-identical, 5 alarms
+  re-armed for tomorrow, WorkSpec rows ENQUEUED (periodic) / SUCCEEDED
+  (one-shot). **UI gap:** no screen renders log status yet — Home/History are
+  Phase 3 placeholders and `StatusPill` has no MISSED mapping, so MISSED is
+  only observable at the data layer until T3.x. Device inspection notes:
+  WorkManager's DB is `no_backup/androidx.work.workdb` (+`-wal`/`-shm`), not
+  under `databases/`; `WorkSpec.state` 0 ENQUEUED / 1 RUNNING / 2 SUCCEEDED /
+  3 FAILED; periodic work resets `run_attempt_count` on each reschedule.
+
+Next up: **Phase 3 / T3.1** — home dashboard per `01_home.png` (first real
+screen; will also be where a MISSED/UPCOMING timeline first becomes visible).
 
 ## Build and run
 

@@ -24,6 +24,9 @@ interface LogRepository {
     /** All logs planned at or after [fromMillis] (epoch millis), optionally one pet. */
     suspend fun getLogsSince(fromMillis: Long, petId: Long? = null): List<FeedingLog>
 
+    /** Log tied to one schedule occurrence (same plannedAt), if any; null otherwise. */
+    suspend fun getLogForOccurrence(scheduleId: Long, plannedAt: Long): FeedingLog?
+
     suspend fun insertLog(log: FeedingLog): Long
 
     suspend fun markLogged(logId: Long, status: FeedingStatus, actualAtMillis: Long?)

@@ -166,6 +166,9 @@ class FakeLogRepository : LogRepository {
         }
     }
 
+    override suspend fun getLogForOccurrence(scheduleId: Long, plannedAt: Long): FeedingLog? =
+        logs.firstOrNull { it.scheduleId == scheduleId && it.plannedAt == plannedAt }
+
     override suspend fun insertLog(log: FeedingLog): Long {
         val id = if (log.id == 0L) nextId++ else log.id
         val stored = log.copy(id = id)

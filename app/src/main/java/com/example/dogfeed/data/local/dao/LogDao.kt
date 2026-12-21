@@ -85,4 +85,19 @@ interface LogDao {
         """
     )
     suspend fun getLogsSince(fromMillis: Long, petId: Long?): List<FeedingLog>
+
+    /**
+     * The log tied to one schedule occurrence, if any — lets the reconcile
+     * pass (T2.4) skip occurrences that already have a row, and lets
+     * [com.example.dogfeed.domain.usecase.LogFeed] consume a MISSED row
+     * instead of inserting a duplicate when the feeding is logged late.
+     */
+    @Query(
+        """
+        SELECT * FROM feeding_logs
+        WHERE scheduleId = :scheduleId AND plannedAt = :plannedAt
+        ORDER BY id ASC LIMIT 1
+        """
+    )
+    suspend fun getLogForOccurrence(scheduleId: Long, plannedAt: Long): FeedingLog?
 }

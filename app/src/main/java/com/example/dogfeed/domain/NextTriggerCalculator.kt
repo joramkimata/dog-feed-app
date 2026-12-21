@@ -55,6 +55,32 @@ object NextTriggerCalculator {
         ?.toEpochMilli()
 
     /**
+     * Occurrences on the days from [windowDays] days before [now]'s date
+     * through [now]'s date that fall strictly before [now], newest first,
+     * using the same day-of-week bit rule as [nextOccurrenceAfter]. Backing
+     * store for missed-feed detection (T2.4): wall-clock parts are rebuilt
+     * per date, so DST transitions shift nothing — conversion to an instant
+     * stays the caller's job via [java.time.ZonedDateTime], exactly as for
+     * forward-looking occurrences.
+     */
+    fun pastOccurrencesBefore(
+        schedule: FeedingSchedule,
+        now: LocalDateTime,
+        windowDays: Int = 7,
+    ): List<LocalDateTime> {
+        val occurrences = mutableListOf<LocalDateTime>()
+        for (offset in 0..windowDays.toLong()) {
+            val date = now.toLocalDate().minusDays(offset.toLong())
+            val bit = date.dayOfWeek.value % 7
+            if ((schedule.repeatDays shr bit) and 1 == 1) {
+                val candidate = date.atTime(schedule.timeOfDay)
+                if (candidate.isBefore(now)) occurrences += candidate
+            }
+        }
+        return occurrences
+    }
+
+    /**
      * Epoch millis [minutes] after [now], resolved through [zone] — the
      * snooze one-shot (T2.3). Wall-clock addition, so a snooze straddling a
      * DST transition lands on the correctly shifted instant instead of
