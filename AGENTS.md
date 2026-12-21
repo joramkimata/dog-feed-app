@@ -39,7 +39,21 @@ Phase 0 is complete and was verified running:
   19 Robolectric DAO tests green (TZ pinned to UTC on the test task); app re-verified
   launching on DogFeed_Test.
 
-Next up: **Phase 1 / T1.2** — repositories + use cases (then T1.3 seed data).
+- T1.2 (branch `t1.2-repositories`, pending review) Repositories + use cases:
+  `data/repository/` — `PetRepository`, `ScheduleRepository`, `LogRepository`
+  (interface + `Default*` impl over the T1.1 DAOs); `domain/` — use cases
+  `ObserveTodayTimeline` (merges today's logs with enabled schedule occurrences,
+  unlogged ones become derived UPCOMING rows), `ObserveNextFeed` (DAO picks the
+  schedule, use case derives the occurrence datetime), `LogFeed` (quick-log an
+  existing row or insert schedule-tied/ad-hoc logs), `ComputeStreak` (a day
+  counts only if every log that day is FED; unfinished today doesn't break),
+  `ToggleSchedule`, `UpsertSchedule`; pure `StreakCalculator` /
+  `OnTimeCalculator` (on-time ratio excludes deliberate SKIPPED);
+  `domain/ReminderScheduler` seam with a no-op binding that T2.2 replaces.
+  Bound in `di/RepositoryModule`. Pure-JVM tests under `app/src/test/.../domain/`.
+
+Next up: **Phase 1 / T1.3** — debug seed data (Bella + Max, schedules, a week
+of logs), then Phase 2.
 
 ## Build and run
 

@@ -13,6 +13,12 @@ interface ScheduleDao {
     @Query("SELECT * FROM feeding_schedules WHERE petId = :petId ORDER BY timeOfDay ASC")
     fun observeForPet(petId: Long): Flow<List<FeedingSchedule>>
 
+    @Query("SELECT * FROM feeding_schedules ORDER BY timeOfDay ASC")
+    fun observeAll(): Flow<List<FeedingSchedule>>
+
+    @Query("SELECT * FROM feeding_schedules WHERE id = :scheduleId")
+    suspend fun getById(scheduleId: Long): FeedingSchedule?
+
     @Query("SELECT * FROM feeding_schedules WHERE enabled = 1 ORDER BY timeOfDay ASC")
     fun observeEnabled(): Flow<List<FeedingSchedule>>
 

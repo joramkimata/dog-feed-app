@@ -75,4 +75,14 @@ interface LogDao {
 
     @Query("SELECT COUNT(*) FROM feeding_logs WHERE petId = :petId")
     suspend fun countForPet(petId: Long): Int
+
+    /** All logs from [fromMillis] (epoch millis, inclusive), optionally for one pet. */
+    @Query(
+        """
+        SELECT * FROM feeding_logs
+        WHERE plannedAt >= :fromMillis AND (:petId IS NULL OR petId = :petId)
+        ORDER BY plannedAt ASC
+        """
+    )
+    suspend fun getLogsSince(fromMillis: Long, petId: Long?): List<FeedingLog>
 }
