@@ -33,4 +33,6 @@ data class FeedingSchedule(
     val portionGrams: Int,
     val foodType: FoodType,
     val enabled: Boolean = true,
+    /** Optional prep note from the editor's "Notes" field (mockup 02); null when blank. */
+    val notes: String? = null,
 )
