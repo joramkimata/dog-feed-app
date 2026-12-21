@@ -12,8 +12,10 @@ paging = "3.5.3"
 robolectric = "4.18.1"
 archCoreTesting = "2.2.0"
 junit = "4.13.2"
+# Matches the coroutines 1.9.0 already resolved on the runtime classpath;
+# added in T3.4 for ViewModel tests (Dispatchers.setMain / runTest).
+kotlinxCoroutinesTest = "1.9.0"
 workManager = "2.10.3"
-kotlinxCoroutines = "1.9.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -42,8 +44,8 @@ androidx-paging-compose = { group = "androidx.paging", name = "paging-compose", 
 androidx-arch-core-testing = { group = "androidx.arch.core", name = "core-testing", version.ref = "archCoreTesting" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
-# ViewModel tests need Dispatchers.setMain / runTest (T3.2).
-kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
+# ViewModel tests need Dispatchers.setMain / runTest (T3.2, T3.4).
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
