@@ -18,7 +18,7 @@ import com.example.dogfeed.ui.permissions.ReminderPermissionsViewModel
 import com.example.dogfeed.ui.editor.PetEditorPlaceholderScreen
 import com.example.dogfeed.ui.editor.ScheduleEditorPlaceholderScreen
 import com.example.dogfeed.ui.editor.LogSheetPlaceholderScreen
-import com.example.dogfeed.ui.history.HistoryPlaceholderScreen
+import com.example.dogfeed.ui.history.HistoryScreen
 import com.example.dogfeed.ui.home.HomePlaceholderScreen
 import com.example.dogfeed.ui.pets.PetsPlaceholderScreen
 import com.example.dogfeed.ui.settings.SettingsPlaceholderScreen
@@ -57,9 +57,8 @@ private fun DogFeedNavGraph(navController: NavHostController) {
             )
         }
         composable(DogFeedRoutes.HISTORY) {
-            HistoryPlaceholderScreen(
+            HistoryScreen(
                 onTabSelected = { navController.navigateToTab(it) },
-                onOpenLogSheet = { navController.navigate(DogFeedRoutes.LOG_SHEET) },
             )
         }
         composable(DogFeedRoutes.SETTINGS) {

@@ -78,6 +78,8 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.room.paging)
+    // History screen collects the paged+filtered history via collectAsLazyPagingItems (T3.3).
+    implementation(libs.androidx.paging.compose)
     ksp(libs.androidx.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
