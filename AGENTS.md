@@ -129,8 +129,11 @@ Phase 0 is complete and was verified running:
   fired with correct title/body/actions; Feed now logged a FED row
   (plannedAt 17:51:04, actualAt 17:51:36.9) and re-armed; Snooze armed
   +15m exact (exactAllowReason=permission) and **survived a full process
-  restart** (SIGKILL + relaunch, snooze handle unchanged); lock-screen
-  heads-up verified with `lock_screen_show_notifications=1`.
+  restart** (SIGKILL + relaunch, snooze handle unchanged) and re-fired on
+  time; keyguard visibility verified with a temporary PIN and the
+  lock-screen-shows-content setting (a reminder fired while locked showed on
+  the keyguard with content). Note: `am force-stop` cancels the app's alarms
+  OS-side, so restart tests must SIGKILL via `run-as`, not force-stop.
 
 Next up: **Phase 2 / T2.4** — missed-feed reconcile worker (marking
 LATE/MISSED on missed feeds).
