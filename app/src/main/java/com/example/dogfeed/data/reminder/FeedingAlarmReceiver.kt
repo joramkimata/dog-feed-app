@@ -3,24 +3,61 @@ package com.example.dogfeed.data.reminder
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import com.example.dogfeed.data.notifications.FeedingNotifier
+import com.example.dogfeed.data.repository.PetRepository
+import com.example.dogfeed.data.repository.ScheduleRepository
+import com.example.dogfeed.domain.ReminderScheduler
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
- * Receives a schedule's exact alarm. T2.3 turns this into the feeding
- * notification (look up the schedule + pet, post the reminder); until then
- * it logs the firing so the alarm engine is verifiable end to end.
+ * Receives a schedule's exact alarm and posts the feeding reminder.
  *
- * Schedules deleted after their alarm was armed still fire here; unknown
- * ids are ignored.
+ * The plain firing also arms the next occurrence right away ([ReminderScheduler.reschedule])
+ * so reminders keep flowing without an app start; the snooze firing
+ * ([AndroidReminderScheduler.ACTION_SNOOZE_FIRED]) re-posts only — the next
+ * occurrence alarm is already armed from the original firing, and a snooze
+ * alarm has its own PendingIntent that never clobbers it.
+ *
+ * Schedules deleted or disabled after their alarm was armed still fire here;
+ * they are ignored.
  */
+@AndroidEntryPoint
 class FeedingAlarmReceiver : BroadcastReceiver() {
+
+    @Inject
+    lateinit var scheduleRepository: ScheduleRepository
+
+    @Inject
+    lateinit var petRepository: PetRepository
+
+    @Inject
+    lateinit var reminderScheduler: ReminderScheduler
+
+    @Inject
+    lateinit var feedingNotifier: FeedingNotifier
+
     override fun onReceive(context: Context, intent: Intent) {
         val scheduleId = intent.getLongExtra(AndroidReminderScheduler.EXTRA_SCHEDULE_ID, -1L)
-        Log.i(TAG, "Feeding alarm fired for schedule $scheduleId")
-        // TODO(T2.3): resolve schedule + pet, post the feeding notification.
-    }
+        if (scheduleId < 0) return
+        val snoozed = intent.action == AndroidReminderScheduler.ACTION_SNOOZE_FIRED
 
-    private companion object {
-        const val TAG = "DogFeedAlarm"
+        val pendingResult = goAsync()
+        CoroutineScope(Dispatchers.Default).launch {
+            try {
+                val schedule = scheduleRepository.getSchedule(scheduleId)
+                if (schedule == null || !schedule.enabled) return@launch
+                val pet = petRepository.getPet(schedule.petId) ?: return@launch
+                feedingNotifier.postReminder(schedule, pet)
+                if (!snoozed) {
+                    reminderScheduler.reschedule(scheduleId)
+                }
+            } finally {
+                pendingResult.finish()
+            }
+        }
     }
 }

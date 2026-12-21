@@ -42,9 +42,15 @@
             </intent-filter>
         </receiver>
 
-        <!-- Per-schedule exact alarm; T2.3 adds notification posting. -->
+        <!-- Per-schedule exact alarm; posts the feeding reminder (T2.3). -->
         <receiver
             android:name=".data.reminder.FeedingAlarmReceiver"
+            android:exported="false" />
+
+        <!-- Notification action buttons (Feed now / Snooze 15m); only ever
+             started via explicit PendingIntents. -->
+        <receiver
+            android:name=".data.reminder.FeedingActionReceiver"
             android:exported="false" />
     </application>
 

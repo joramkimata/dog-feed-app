@@ -53,4 +53,16 @@ object NextTriggerCalculator {
         ?.atZone(zone)
         ?.toInstant()
         ?.toEpochMilli()
+
+    /**
+     * Epoch millis [minutes] after [now], resolved through [zone] — the
+     * snooze one-shot (T2.3). Wall-clock addition, so a snooze straddling a
+     * DST transition lands on the correctly shifted instant instead of
+     * drifting with a fixed duration.
+     */
+    fun snoozeTriggerMillis(
+        now: LocalDateTime,
+        zone: ZoneId,
+        minutes: Long = 15,
+    ): Long = now.plusMinutes(minutes).atZone(zone).toInstant().toEpochMilli()
 }

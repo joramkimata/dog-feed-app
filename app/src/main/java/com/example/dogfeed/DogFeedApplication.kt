@@ -1,7 +1,7 @@
 package com.example.dogfeed
 
 import android.app.Application
-import com.example.dogfeed.data.reminder.AndroidReminderScheduler
+import com.example.dogfeed.data.notifications.FeedingNotifier
 import com.example.dogfeed.data.seed.SeedDataSource
 import com.example.dogfeed.domain.ReminderScheduler
 import dagger.hilt.android.HiltAndroidApp
@@ -20,10 +20,14 @@ class DogFeedApplication : Application() {
     @Inject
     lateinit var reminderScheduler: ReminderScheduler
 
+    @Inject
+    lateinit var feedingNotifier: FeedingNotifier
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
+        feedingNotifier.ensureChannel()
         appScope.launch {
             // Demo data for fresh debug installs only; release builds never seed.
             seedDataSource.seedIfEmpty()
