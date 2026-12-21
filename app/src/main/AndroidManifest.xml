@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Runtime-requested on API 33+; feeding reminders are useless without it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Revocable exact-alarm permission (API 31+); the onboarding flow offers a
+         Settings-intent fallback when the user denies it. USE_EXACT_ALARM is
+         deliberately NOT declared: it is auto-granted (so the deny path could
+         never be exercised) and Play restricts it to alarm-clock apps. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Needed to offer the battery-optimization allowlist dialog. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <application
         android:name=".DogFeedApplication"
         android:allowBackup="true"
