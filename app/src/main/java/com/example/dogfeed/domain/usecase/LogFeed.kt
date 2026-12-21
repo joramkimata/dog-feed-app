@@ -40,6 +40,21 @@ class LogFeed @Inject constructor(
         } else {
             atMillis
         }
+        // The T2.4 reconcile pass may already have written a MISSED row for
+        // this occurrence; logging the feeding late converts that row instead
+        // of leaving a duplicate MISSED + FED pair on the same slot.
+        if (schedule != null) {
+            val existing = logRepository.getLogForOccurrence(schedule.id, plannedAt)
+            if (existing != null && existing.status == FeedingStatus.MISSED) {
+                logRepository.markLogged(
+                    existing.id,
+                    request.status,
+                    actualAtFor(request.status, atMillis),
+                )
+                reminderScheduler.onFeedLogged(schedule.id)
+                return existing.id
+            }
+        }
         val insertedId = logRepository.insertLog(
             FeedingLog(
                 scheduleId = schedule?.id,

@@ -35,6 +35,9 @@ class DefaultLogRepository @Inject constructor(
     override suspend fun getLogsSince(fromMillis: Long, petId: Long?): List<FeedingLog> =
         logDao.getLogsSince(fromMillis, petId)
 
+    override suspend fun getLogForOccurrence(scheduleId: Long, plannedAt: Long): FeedingLog? =
+        logDao.getLogForOccurrence(scheduleId, plannedAt)
+
     override suspend fun insertLog(log: FeedingLog): Long = logDao.insert(log)
 
     override suspend fun markLogged(logId: Long, status: FeedingStatus, actualAtMillis: Long?) =

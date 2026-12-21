@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Runtime-requested on API 33+; feeding reminders are useless without it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -52,6 +53,23 @@
         <receiver
             android:name=".data.reminder.FeedingActionReceiver"
             android:exported="false" />
+
+        <!-- WorkManager must initialize on demand so the Application's
+             Configuration.Provider (HiltWorkerFactory) is honored: the default
+             androidx.startup initializer runs before Application.onCreate and
+             would otherwise win with the reflective default worker factory,
+             which cannot construct @HiltWorker classes. This removes only the
+             WorkManagerInitializer entry; the other startup initializers
+             (emoji2, lifecycle-process, profileinstaller) stay registered. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                tools:node="remove" />
+        </provider>
     </application>
 
 </manifest>
