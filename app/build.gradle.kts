@@ -6,12 +6,12 @@ plugins {
 }
 
 android {
-    namespace = "com.example.dogfeed"
+    namespace = "tz.co.izwebgroup.dogfeed"
     compileSdk = 37
     compileSdkMinor = 1
 
     defaultConfig {
-        applicationId = "com.example.dogfeed"
+        applicationId = "tz.co.izwebgroup.dogfeed"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

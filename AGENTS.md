@@ -214,7 +214,7 @@ own apps and data — never wipe, reset, or reinstall over them.
 ```sh
 ADB=~/Library/Android/sdk/platform-tools/adb
 $ADB install -r app/build/outputs/apk/debug/app-debug.apk
-$ADB logcat -c && $ADB shell am start -n com.example.dogfeed/.MainActivity
+$ADB logcat -c && $ADB shell am start -n tz.co.izwebgroup.dogfeed/.MainActivity
 $ADB shell dumpsys activity activities | grep topResumedActivity   # confirm launched
 $ADB logcat -d -s AndroidRuntime:F                                  # confirm no crash
 $ADB shell uiautomator dump /sdcard/ui.xml && $ADB shell cat /sdcard/ui.xml  # verify UI text
@@ -233,7 +233,7 @@ their coordinates or pixel-scanning a screenshot, not by dump text alone.
   Navigation-Compose `2.10.2`.
 - `gradle.properties` pins `org.gradle.java.home` to the Android Studio JBR —
   machine-specific; revisit before CI or cloud machines.
-- Application/package is still `com.example.dogfeed` (rename pending, see below).
+- Application/package is still `tz.co.izwebgroup.dogfeed` (rename pending, see below).
 
 ## Phase 3 UI gotchas (from T3.1 — keep appending)
 
@@ -266,7 +266,7 @@ Automation facts for DogFeed_Test (API 37), all learned the hard way:
   be moved. Arrange time-dependent states by editing
   `feeding_schedules.timeOfDay` (seconds since midnight) in the DB instead.
 - **`pidof` returns empty inside `run-as`.** Get the pid with
-  `run-as com.example.dogfeed ps -e -o PID,NAME | grep dogfeed`, then kill it
+  `run-as tz.co.izwebgroup.dogfeed ps -e -o PID,NAME | grep dogfeed`, then kill it
   with `run-as … kill <pid>` (SIGKILL — `am force-stop` would cancel alarms).
 - **DB edit workflow:** kill the app → pull `dogfeed.db` + `-wal` + `-shm` via
   `run-as … cat databases/<f>` → edit on host with `sqlite3` → push back with
@@ -340,7 +340,7 @@ whether this is what they expected. Do not start the next task until they approv
 ## Open items
 
 - Generate a Gradle wrapper (builds currently depend on the cached dist above)
-- Rename package `com.example.dogfeed` → real app id
+- Rename package `tz.co.izwebgroup.dogfeed` → real app id
 - Unreachable placeholder routes left in the NavHost: `PET_NEW`/`PET_EDIT`
   (T3.4 moved pet add/edit into an in-screen sheet) and `LOG_SHEET` (the FAB
   opens the real log sheet as an overlay). Drop the routes and
