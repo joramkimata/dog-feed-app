@@ -187,24 +187,31 @@ Phase 0 is complete and was verified running:
   notification, about). Room v2 adds `feeding_schedules.notes`
   (`MIGRATION_1_2`, verified in place over a v1 install). Placeholders
   deleted except the log sheet + pet shims in
-  `ui/editor/EditorPlaceholderScreens.kt`.
+  `ui/editor/EditorPlaceholderScreens.kt` (shims dropped in TASK-16).
 
-- TASK-14 (branch `t14-missed-backfill-fix`, PR pending) — Room v3 adds
+- TASK-14 (branch `t14-missed-backfill-fix`, PR #9 merged) — Room v3 adds
   `feeding_schedules.createdAt` (`MIGRATION_2_3`, `DEFAULT 0` legacy
   sentinel) and the reconcile guard that skips occurrences predating the
   schedule; `UpsertSchedule` owns the column. Kills the bogus-MISSED
   backfill defect (see "Fixed defect" below for the semantics). 234 unit
   tests green; v2→v3 migration + repro verified on device.
 
+- Phase 4 started (TASK-16, branch `t16-housekeeping`, PR pending) — app id
+  renamed `com.example.dogfeed` → `tz.co.izwebgroup.dogfeed` (user's choice;
+  installs as a **new app**, old data does not carry over), Gradle wrapper
+  9.7.1 committed, unreachable `PET_NEW`/`PET_EDIT`/`LOG_SHEET` routes +
+  `EditorPlaceholderScreens.kt` dropped, release signing config +
+  `versionName "1.0.0"` / `versionCode 2`. See "App id and release signing"
+  under Build and run.
+
 Next up: **Phase 4 / T4.x** per `IMPLEMENTATION_PLAN.md` (polish pass).
 
 ## Build and run
 
-No Gradle wrapper yet — use the cached distribution:
+Build with the committed Gradle wrapper (9.7.1, TASK-16):
 
 ```sh
-GRADLE=/Users/claude-code/.gradle/wrapper/dists/gradle-9.7.1-bin/1w1c7tv4s851m17nbqdsro2tv/gradle-9.7.1/bin/gradle
-cd /Users/claude-code/Documents/dogfeed && $GRADLE :app:assembleDebug
+cd /Users/claude-code/Documents/dogfeed && ./gradlew :app:assembleDebug
 ```
 
 Emulator: use the **DogFeed_Test** AVD only (`~/Library/Android/sdk/emulator/emulator -avd DogFeed_Test`).
@@ -214,7 +221,7 @@ own apps and data — never wipe, reset, or reinstall over them.
 ```sh
 ADB=~/Library/Android/sdk/platform-tools/adb
 $ADB install -r app/build/outputs/apk/debug/app-debug.apk
-$ADB logcat -c && $ADB shell am start -n com.example.dogfeed/.MainActivity
+$ADB logcat -c && $ADB shell am start -n tz.co.izwebgroup.dogfeed/.MainActivity
 $ADB shell dumpsys activity activities | grep topResumedActivity   # confirm launched
 $ADB logcat -d -s AndroidRuntime:F                                  # confirm no crash
 $ADB shell uiautomator dump /sdcard/ui.xml && $ADB shell cat /sdcard/ui.xml  # verify UI text
@@ -223,6 +230,26 @@ $ADB exec-out screencap -p > screenshot.png                         # for the us
 
 Note: uiautomator dumps omit FloatingActionButton nodes; verify FABs by tapping
 their coordinates or pixel-scanning a screenshot, not by dump text alone.
+
+### App id and release signing (decided in TASK-16)
+
+- **Application id / namespace: `tz.co.izwebgroup.dogfeed`** (user's chosen
+  id). The old `com.example.dogfeed` install on test devices stays
+  untouched — different applicationId = different app on the device.
+- **Sideload-only release signing.** The keystore lives **outside the repo**
+  at `~/.dogfeed/keystore.jks` (alias `dogfeed`, store+key password
+  `dogfeed-sideload`, RSA 2048, valid 10 years, CN=DogFeed Sideload).
+  **This is a dev/sideload keystore, not a store-grade key** — the
+  credentials above are deliberately recorded here because the artifact is
+  throwaway; if DogFeed ever ships to Play, generate a fresh upload key.
+- The repo holds only a gitignored `keystore.properties` (repo root) that
+  points at it; `app/build.gradle.kts` reads it when present and otherwise
+  builds `app-release-unsigned.apk`, so clean checkouts never break.
+  Never commit the keystore or the properties file (`*.jks`/`*.keystore`
+  are gitignored as a safety net).
+- **Back up `~/.dogfeed/keystore.jks`** — losing it means losing the ability
+  to ship updates signed the same way (sideloaded installs won't upgrade in
+  place across a signing-key change).
 
 ## Toolchain quirks (do not "fix" these)
 
@@ -233,7 +260,9 @@ their coordinates or pixel-scanning a screenshot, not by dump text alone.
   Navigation-Compose `2.10.2`.
 - `gradle.properties` pins `org.gradle.java.home` to the Android Studio JBR —
   machine-specific; revisit before CI or cloud machines.
-- Application/package is still `com.example.dogfeed` (rename pending, see below).
+- Application id is `tz.co.izwebgroup.dogfeed` since TASK-16 (was
+  `com.example.dogfeed`); device commands like `run-as`, `pm clear` and the
+  launcher component all use the new one.
 
 ## Phase 3 UI gotchas (from T3.1 — keep appending)
 
@@ -266,7 +295,7 @@ Automation facts for DogFeed_Test (API 37), all learned the hard way:
   be moved. Arrange time-dependent states by editing
   `feeding_schedules.timeOfDay` (seconds since midnight) in the DB instead.
 - **`pidof` returns empty inside `run-as`.** Get the pid with
-  `run-as com.example.dogfeed ps -e -o PID,NAME | grep dogfeed`, then kill it
+  `run-as tz.co.izwebgroup.dogfeed ps -e -o PID,NAME | grep dogfeed`, then kill it
   with `run-as … kill <pid>` (SIGKILL — `am force-stop` would cancel alarms).
 - **DB edit workflow:** kill the app → pull `dogfeed.db` + `-wal` + `-shm` via
   `run-as … cat databases/<f>` → edit on host with `sqlite3` → push back with
@@ -339,11 +368,9 @@ whether this is what they expected. Do not start the next task until they approv
 
 ## Open items
 
-- Generate a Gradle wrapper (builds currently depend on the cached dist above)
-- Rename package `com.example.dogfeed` → real app id
-- Unreachable placeholder routes left in the NavHost: `PET_NEW`/`PET_EDIT`
-  (T3.4 moved pet add/edit into an in-screen sheet) and `LOG_SHEET` (the FAB
-  opens the real log sheet as an overlay). Drop the routes and
-  `EditorPlaceholderScreens.kt` in Phase 4, or wire them if a deep link ever
-  needs them
+- ~~Generate a Gradle wrapper~~ done in TASK-16 (`./gradlew`, Gradle 9.7.1)
+- ~~Rename package~~ done in TASK-16 → `tz.co.izwebgroup.dogfeed`
+- ~~Unreachable placeholder routes~~ dropped in TASK-16 (`PET_NEW`/`PET_EDIT`/
+  `LOG_SHEET` + `EditorPlaceholderScreens.kt`; pet add/edit lives in the
+  Pets-tab sheet, the FAB opens the real log sheet overlay)
 - Plan drift: plan says targetSdk 35; build uses targetSdk 36 / compileSdk 37.1
