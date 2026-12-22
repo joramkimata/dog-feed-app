@@ -208,7 +208,15 @@ private fun PermissionRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        // Weighted so the label wraps instead of colliding with the status
+        // + "Open settings" button at large font scales.
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .padding(end = 8.dp),
+        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -279,8 +287,10 @@ private fun TimeRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // 12dp vertical padding keeps the row at the 48dp minimum
+            // touch target at normal font scale.
             .clickable(enabled = enabled) { showPicker = true }
-            .padding(vertical = 10.dp),
+            .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {

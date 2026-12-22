@@ -235,6 +235,22 @@ Phase 0 is complete and was verified running:
     both bottom sheets verified on DogFeed_Test in dark, three light spot
     checks (screenshots in the workstream space under `verification/`).
 
+- TASK-17 (branch `t17-accessibility`) — accessibility & ergonomics pass
+  (rebased on the TASK-18 dark-theme merge): content descriptions on the
+  hero countdown ring, pet-photo avatars and day chips (full day names,
+  with selection state, instead of bare "M"/"T" letters); 48dp touch
+  targets on `DayChip`, `StepperButton`, `FilterChip` and the quiet-hours
+  `TimeRow` (transparent target boxes around the mockup-compact visuals,
+  so the design is unchanged); font-scale hardening — fixed row heights
+  on Home timeline rows and pet cards became `heightIn(min = …)`, hero
+  title/detail allow two lines, the editor's feed-time row uses `FlowRow`
+  so the display-size time wraps instead of overflowing at 200%, and the
+  pet edit sheet scrolls. `minimumInteractiveComponentSize` comes from
+  `androidx.compose.material3` (not `foundation.layout`); it is stable in
+  M3 1.5. `FlowRow` needs `@OptIn(ExperimentalLayoutApi::class)`. This
+  emulator's `cmd uimode` has no `font` subcommand — set the scale with
+  `settings put system font_scale 2.0` and restore with `1.0`.
+
 Next up: **Phase 4 / T4.x** per `IMPLEMENTATION_PLAN.md` (polish pass).
 
 ## Build and run

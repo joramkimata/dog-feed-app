@@ -8,6 +8,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +17,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -202,8 +204,11 @@ private fun PetCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(76.dp)
-                .padding(horizontal = 16.dp),
+                // Minimum, not fixed: the name/notes/next-feed column grows
+                // at large font scales and must not clip.
+                .heightIn(min = 76.dp)
+                .padding(horizontal = 16.dp)
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PetAvatar(
@@ -212,6 +217,7 @@ private fun PetCard(
                 containerColor = container,
                 contentColor = content,
                 modifier = Modifier.size(56.dp),
+                contentDescription = "Photo of ${row.pet.name}",
             )
             Column(
                 modifier = Modifier
@@ -315,7 +321,10 @@ private fun AddPetCard(
 }
 
 /** Round avatar: the pet's photo when it has one, otherwise the mockup's
- * colored circle with a bold initial (or a paw when there's no name yet). */
+ * colored circle with a bold initial (or a paw when there's no name yet).
+ * Pass a [contentDescription] (e.g. the pet's name) for the photo case so
+ * TalkBack announces which dog the picture shows; the initial/paw fallbacks
+ * are self-describing and stay decorative. */
 @Composable
 fun PetAvatar(
     photoUri: String?,
@@ -323,6 +332,7 @@ fun PetAvatar(
     containerColor: Color,
     contentColor: Color,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
 ) {
     val photo = rememberPetPhoto(photoUri)
     Surface(
@@ -333,7 +343,7 @@ fun PetAvatar(
         if (photo != null) {
             Image(
                 bitmap = photo,
-                contentDescription = null,
+                contentDescription = contentDescription,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -392,6 +402,8 @@ private fun PetEditSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                // Scrollable so the sheet never clips at large font scales.
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -406,6 +418,7 @@ private fun PetEditSheet(
                     containerColor = container,
                     contentColor = content,
                     modifier = Modifier.size(72.dp),
+                    contentDescription = "Photo of ${sheet.name.ifBlank { "new pet" }}",
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     OutlinedButton(onClick = onPickPhoto) {
