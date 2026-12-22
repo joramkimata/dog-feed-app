@@ -25,7 +25,10 @@ import javax.inject.Inject
  * never from stored offsets, so a clock jump or DST transition cannot make an
  * occurrence vanish or double-count. An occurrence counts as missed only once
  * [GRACE_MILLIS] have passed since its instant, so the pass never races a
- * reminder the user is still deciding about.
+ * reminder the user is still deciding about. An occurrence that predates the
+ * schedule itself ([FeedingSchedule.createdAt], TASK-14) is never marked:
+ * the window lookback must not invent history for a schedule that did not
+ * exist yet. Rows stamped 0 (migrated from v2, seeded) are exempt.
  *
  * Idempotent by construction: an occurrence that already has any log row
  * (FED, SKIPPED, LATE, or a previous MISSED) is skipped, so repeated runs —
@@ -77,6 +80,12 @@ class ReconcileMissedFeedings @Inject constructor(
             if (quietHours.contains(schedule.timeOfDay)) continue
             for (occurrence in NextTriggerCalculator.pastOccurrencesBefore(schedule, now, WINDOW_DAYS)) {
                 val occurrenceMillis = occurrence.atZone(zone).toInstant().toEpochMilli()
+                // createdAt guard (TASK-14): never mark an occurrence from
+                // before the schedule existed. createdAt = 0 (legacy/seeded
+                // rows) never trips this, so pre-fix schedules keep the full
+                // window. An occurrence exactly at createdAt still counts —
+                // the schedule existed when it fired.
+                if (occurrenceMillis < schedule.createdAt) continue
                 if (occurrenceMillis > missedCutoff) continue
                 val key = schedule.id to occurrenceMillis
                 // Set.add doubles as the within-run duplicate guard.

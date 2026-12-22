@@ -131,6 +131,34 @@ class ReconcileMissedFeedingsRoomTest : BaseDaoTest() {
     }
 
     @Test
+    fun `a schedule created mid-window only marks later occurrences`() = runBlocking {
+        petId = petDao.insert(Pet(name = "Bella", photoUri = null, notes = null))
+        // Created Monday 12:00 UTC — after last week's 18:00 firings, before
+        // today's. The createdAt guard (TASK-14) must let exactly one through.
+        scheduleRepository.upsertSchedule(
+            FeedingSchedule(
+                petId = petId,
+                timeOfDay = LocalTime.of(18, 0),
+                repeatDays = 127,
+                portionGrams = 200,
+                foodType = FoodType.DRY,
+                createdAt = millisOf(LocalDateTime.of(today, LocalTime.of(12, 0))),
+            ),
+        )
+
+        val result = reconcile(now, zone)
+
+        assertEquals(1, result.markedMissed)
+        val logs = logRepository.getLogsSince(0L)
+        assertEquals(1, logs.size)
+        assertEquals(FeedingStatus.MISSED, logs.single().status)
+        assertEquals(
+            millisOf(LocalDateTime.of(today, LocalTime.of(18, 0))),
+            logs.single().plannedAt,
+        )
+    }
+
+    @Test
     fun `late log consumes the missed row instead of duplicating it`() = runBlocking {
         val scheduleId = seedBellaAndDailyDinner()
         reconcile(now, zone)

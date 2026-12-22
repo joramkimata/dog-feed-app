@@ -24,7 +24,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): DogFeedDatabase =
         Room.databaseBuilder(context, DogFeedDatabase::class.java, DogFeedDatabase.NAME)
-            .addMigrations(DogFeedDatabase.MIGRATION_1_2)
+            .addMigrations(DogFeedDatabase.MIGRATION_1_2, DogFeedDatabase.MIGRATION_2_3)
             .build()
 
     @Provides
