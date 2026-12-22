@@ -80,6 +80,8 @@ fun schedule(
     portionGrams: Int = 200,
     foodType: FoodType = FoodType.DRY,
     enabled: Boolean = true,
+    /** 0 = the legacy/seeded "predates the createdAt column" sentinel. */
+    createdAt: Long = 0,
 ): FeedingSchedule = FeedingSchedule(
     id = id,
     petId = petId,
@@ -88,6 +90,7 @@ fun schedule(
     portionGrams = portionGrams,
     foodType = foodType,
     enabled = enabled,
+    createdAt = createdAt,
 )
 
 fun timelineEntry(

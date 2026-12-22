@@ -178,19 +178,25 @@ Phase 0 is complete and was verified running:
   under `databases/`; `WorkSpec.state` 0 ENQUEUED / 1 RUNNING / 2 SUCCEEDED /
   3 FAILED; periodic work resets `run_attempt_count` on each reschedule.
 
-- Phase 3 (T3.1–T3.5, branch `phase3-screens`, PR pending) — all five real
+- Phase 3 (T3.1–T3.5, branch `phase3-screens`, PR #8 merged) — all five real
   screens implemented, integrated and device-verified: Home dashboard
   (hero + today timeline + streak), schedule editor (create/edit + M3
   time picker), paged History (All/This week/per-pet filters, weekly card),
   Pets (cards, add/edit sheet, photo pipeline into `files/pet_photos/`,
   remove-confirm), Settings (permission mirror, quiet hours, test
   notification, about). Room v2 adds `feeding_schedules.notes`
-  (`MIGRATION_1_2`, verified in place over a v1 install). 226 unit tests
-  green. Placeholders deleted except the log sheet + pet shims in
+  (`MIGRATION_1_2`, verified in place over a v1 install). Placeholders
+  deleted except the log sheet + pet shims in
   `ui/editor/EditorPlaceholderScreens.kt`.
 
-Next up: **Phase 4 / T4.x** per `IMPLEMENTATION_PLAN.md` (polish pass; see
-Open items for the reconcile backfill defect to fix first).
+- TASK-14 (branch `t14-missed-backfill-fix`, PR pending) — Room v3 adds
+  `feeding_schedules.createdAt` (`MIGRATION_2_3`, `DEFAULT 0` legacy
+  sentinel) and the reconcile guard that skips occurrences predating the
+  schedule; `UpsertSchedule` owns the column. Kills the bogus-MISSED
+  backfill defect (see "Fixed defect" below for the semantics). 234 unit
+  tests green; v2→v3 migration + repro verified on device.
+
+Next up: **Phase 4 / T4.x** per `IMPLEMENTATION_PLAN.md` (polish pass).
 
 ## Build and run
 
@@ -297,17 +303,33 @@ Automation facts for DogFeed_Test (API 37), all learned the hard way:
   logged rows (a backdated MISSED log can hide later occurrences the same
   day — designed behavior, but surprising when inspecting the timeline).
 
-## Known defect (found during Phase 3 integration — fix before Phase 4 polish)
+## Fixed defect (found during Phase 3 integration — fixed in TASK-14)
 
 `ReconcileMissedFeedings` looks back `WINDOW_DAYS = 7` and marks **every**
-unlogged past occurrence of an enabled schedule MISSED. `FeedingSchedule` has
-no `createdAt`, so a **newly created** schedule gets a week of bogus MISSED
-logs on the next reconcile pass (app start / worker tick). Repro on device:
-created "Max · Dinner 22:20 M–F" at 03:24 → restart → 5 MISSED rows for
-Dec 15–18 + 21 (days before the schedule existed), polluting History and the
-weekly card. Fix needs a schema decision (e.g. `createdAt` column + v3
-migration, skipping occurrences before it) — deliberately **not** fixed in the
-integration PR, which must stay behavior-neutral for merged T2.x logic.
+unlogged past occurrence of an enabled schedule MISSED. Before TASK-14
+`FeedingSchedule` had no `createdAt`, so a **newly created** schedule got a
+week of bogus MISSED logs on the next reconcile pass (app start / worker
+tick). Repro on device: created "Max · Dinner 22:20 M–F" at 03:24 → restart
+→ 5 MISSED rows for Dec 15–18 + 21 (days before the schedule existed).
+
+**The fix (Room v3, `MIGRATION_2_3`):** `FeedingSchedule.createdAt` (epoch
+millis) with three rules worth remembering:
+
+- **Ownership:** `UpsertSchedule` stamps `createdAt = nowMillis` on insert
+  and always carries the stored row's value on update (callers rebuild the
+  entity from form state, so the use case — not the caller — owns the
+  column). Seed data inserts through the repository directly and stays at 0.
+- **The guard:** the reconcile pass skips any occurrence with
+  `occurrenceMillis < schedule.createdAt`. An occurrence exactly at
+  `createdAt` still counts (the schedule existed when it fired). Quiet
+  hours, the 30-min grace and idempotency are untouched.
+- **0 is the legacy sentinel:** `MIGRATION_2_3` backfills existing rows with
+  `DEFAULT 0` = "predates this column"; the guard exempts 0, so every
+  schedule that existed before the fix keeps the full 7-day lookback
+  byte-for-byte (deliberate: deterministic migration, nothing tied to the
+  window size). Corollary: a schedule created on **v2** between the defect
+  being found and the v3 migration keeps 0 and can still backfill once —
+  accepted, since those rows already existed pre-migration.
 
 ## Workflow rule (user-mandated — follow for every task)
 
@@ -319,8 +341,6 @@ whether this is what they expected. Do not start the next task until they approv
 
 - Generate a Gradle wrapper (builds currently depend on the cached dist above)
 - Rename package `com.example.dogfeed` → real app id
-- **Reconcile backfill defect:** newly created schedules get 7 days of bogus
-  MISSED logs (see "Known defect" above) — needs a `createdAt`-style guard
 - Unreachable placeholder routes left in the NavHost: `PET_NEW`/`PET_EDIT`
   (T3.4 moved pet add/edit into an in-screen sheet) and `LOG_SHEET` (the FAB
   opens the real log sheet as an overlay). Drop the routes and

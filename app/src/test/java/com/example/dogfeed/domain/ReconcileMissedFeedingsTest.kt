@@ -256,6 +256,82 @@ class ReconcileMissedFeedingsTest {
         )
     }
 
+    // --- createdAt guard (TASK-14) -------------------------------------------
+    // A schedule must never accumulate MISSED rows for occurrences from
+    // before it existed. The seeded helpers keep the createdAt = 0 default,
+    // so every test above already proves the legacy (guard-exempt) path is
+    // unchanged; these prove the stamped path.
+
+    @Test
+    fun `a schedule created today leaves the prior week unmarked`() = runBlocking {
+        // Created Monday 2026-12-21 17:00 UTC, an hour before today's firing.
+        scheduleRepository.seed(
+            dailySixPm(id = 10L, petId = 1L).copy(
+                createdAt = utcMillis(LocalDateTime.of(2026, 12, 21, 17, 0)),
+            ),
+        )
+        val now = LocalDateTime.of(2026, 12, 21, 20, 0)
+
+        val result = reconcileMissedFeedings(now = now, zone = utc)
+
+        // Only today's 18:00 firing happened while the schedule existed.
+        assertEquals(1, result.markedMissed)
+        assertEquals(
+            utcMillis(LocalDateTime.of(2026, 12, 21, 18, 0)),
+            logRepository.insertedLogs.single().plannedAt,
+        )
+    }
+
+    @Test
+    fun `a schedule created after the last firing marks nothing`() = runBlocking {
+        scheduleRepository.seed(
+            dailySixPm(id = 10L, petId = 1L).copy(
+                createdAt = utcMillis(LocalDateTime.of(2026, 12, 21, 18, 30)),
+            ),
+        )
+        val now = LocalDateTime.of(2026, 12, 21, 20, 0)
+
+        val result = reconcileMissedFeedings(now = now, zone = utc)
+
+        assertEquals(0, result.markedMissed)
+        assertEquals(0, logRepository.insertedLogs.size)
+        // The healing pass still re-arms alarms.
+        assertEquals(1, reminderScheduler.rescheduleAllCalls.size)
+    }
+
+    @Test
+    fun `a schedule older than the window marks exactly like a legacy one`() = runBlocking {
+        scheduleRepository.seed(
+            dailySixPm(id = 10L, petId = 1L).copy(
+                // Stamped 30 days back — outside the 7-day window entirely.
+                createdAt = utcMillis(LocalDateTime.of(2026, 11, 21, 0, 0)),
+            ),
+        )
+        val now = LocalDateTime.of(2026, 12, 21, 20, 0)
+
+        // Same eight occurrences a createdAt = 0 legacy row marks.
+        assertEquals(8, reconcileMissedFeedings(now = now, zone = utc).markedMissed)
+    }
+
+    @Test
+    fun `an occurrence exactly at createdAt is still markable`() = runBlocking {
+        scheduleRepository.seed(
+            dailySixPm(id = 10L, petId = 1L).copy(
+                // Stamped exactly at today's firing: the schedule existed.
+                createdAt = utcMillis(LocalDateTime.of(2026, 12, 21, 18, 0)),
+            ),
+        )
+        val now = LocalDateTime.of(2026, 12, 21, 20, 0)
+
+        val result = reconcileMissedFeedings(now = now, zone = utc)
+
+        assertEquals(1, result.markedMissed)
+        assertEquals(
+            utcMillis(LocalDateTime.of(2026, 12, 21, 18, 0)),
+            logRepository.insertedLogs.single().plannedAt,
+        )
+    }
+
     // --- Quiet hours (T3.5) -------------------------------------------------
     // The shared FakeQuietHoursStore defaults to QuietHours.DEFAULT
     // (disabled), so every test above already proves the disabled path is

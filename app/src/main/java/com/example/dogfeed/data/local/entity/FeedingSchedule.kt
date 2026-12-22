@@ -35,4 +35,15 @@ data class FeedingSchedule(
     val enabled: Boolean = true,
     /** Optional prep note from the editor's "Notes" field (mockup 02); null when blank. */
     val notes: String? = null,
+    /**
+     * Epoch millis when this schedule was first inserted (TASK-14). The
+     * reconcile pass never marks occurrences earlier than this, so a freshly
+     * created schedule cannot accumulate MISSED rows from before it existed.
+     * Owned by [com.example.dogfeed.domain.usecase.UpsertSchedule]: stamped
+     * on insert, immutable on update. **0 is the "predates this column"
+     * sentinel** for rows migrated from v2 and for seed data; the guard
+     * exempts them, keeping the full lookback for everything that existed
+     * before the fix.
+     */
+    val createdAt: Long = 0,
 )
