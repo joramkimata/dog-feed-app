@@ -15,13 +15,14 @@ import com.example.dogfeed.permissions.ReminderGate
 import com.example.dogfeed.permissions.gate
 import com.example.dogfeed.ui.onboarding.OnboardingScreen
 import com.example.dogfeed.ui.permissions.ReminderPermissionsViewModel
+import com.example.dogfeed.ui.components.DogFeedTab
 import com.example.dogfeed.ui.editor.PetEditorPlaceholderScreen
-import com.example.dogfeed.ui.editor.ScheduleEditorPlaceholderScreen
 import com.example.dogfeed.ui.editor.LogSheetPlaceholderScreen
-import com.example.dogfeed.ui.history.HistoryPlaceholderScreen
-import com.example.dogfeed.ui.home.HomePlaceholderScreen
-import com.example.dogfeed.ui.pets.PetsPlaceholderScreen
-import com.example.dogfeed.ui.settings.SettingsPlaceholderScreen
+import com.example.dogfeed.ui.editor.ScheduleEditorScreen
+import com.example.dogfeed.ui.history.HistoryScreen
+import com.example.dogfeed.ui.home.HomeScreen
+import com.example.dogfeed.ui.pets.PetsScreen
+import com.example.dogfeed.ui.settings.SettingsScreen
 
 /** App entry point inside [com.example.dogfeed.ui.theme.DogFeedTheme]. */
 @Composable
@@ -43,42 +44,43 @@ fun DogFeedApp() {
 private fun DogFeedNavGraph(navController: NavHostController) {
     NavHost(navController = navController, startDestination = DogFeedRoutes.HOME) {
         composable(DogFeedRoutes.HOME) {
-            HomePlaceholderScreen(
+            HomeScreen(
                 onTabSelected = { navController.navigateToTab(it) },
+                // T3.4 moved pet add/edit into an in-screen sheet on the
+                // Pets tab, so "add a pet" lands there instead of the old
+                // pet-editor placeholder route.
+                onNewPet = { navController.navigateToTab(DogFeedTab.PETS) },
                 onNewSchedule = { navController.navigate(DogFeedRoutes.scheduleEditor()) },
-                onNewPet = { navController.navigate(DogFeedRoutes.petEditor()) },
-                onLogFed = { navController.navigate(DogFeedRoutes.LOG_SHEET) },
+                onEditSchedule = { id -> navController.navigate(DogFeedRoutes.scheduleEditor(id)) },
             )
         }
         composable(DogFeedRoutes.PETS) {
-            PetsPlaceholderScreen(
+            PetsScreen(
                 onTabSelected = { navController.navigateToTab(it) },
-                onNewPet = { navController.navigate(DogFeedRoutes.petEditor()) },
             )
         }
         composable(DogFeedRoutes.HISTORY) {
-            HistoryPlaceholderScreen(
+            HistoryScreen(
                 onTabSelected = { navController.navigateToTab(it) },
-                onOpenLogSheet = { navController.navigate(DogFeedRoutes.LOG_SHEET) },
             )
         }
         composable(DogFeedRoutes.SETTINGS) {
-            SettingsPlaceholderScreen(
+            SettingsScreen(
                 onTabSelected = { navController.navigateToTab(it) },
             )
         }
         composable(DogFeedRoutes.SCHEDULE_NEW) {
-            ScheduleEditorPlaceholderScreen(
-                scheduleId = null,
+            ScheduleEditorScreen(
                 onBack = { navController.popBackStack() },
             )
         }
         composable(
             route = DogFeedRoutes.SCHEDULE_EDIT,
             arguments = listOf(navArgument("scheduleId") { type = NavType.LongType }),
-        ) { entry ->
-            ScheduleEditorPlaceholderScreen(
-                scheduleId = entry.arguments?.getLong("scheduleId"),
+        ) {
+            // The scheduleId argument reaches ScheduleEditorViewModel via
+            // its SavedStateHandle, so the screen needs no extra parameter.
+            ScheduleEditorScreen(
                 onBack = { navController.popBackStack() },
             )
         }

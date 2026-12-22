@@ -24,19 +24,6 @@ import androidx.compose.ui.unit.dp
  */
 
 @Composable
-fun ScheduleEditorPlaceholderScreen(scheduleId: Long?, onBack: () -> Unit) {
-    DetailPlaceholderScaffold(
-        title = scheduleId?.let { "Edit feeding #$it" } ?: "New feeding",
-        onBack = onBack,
-    ) {
-        PlaceholderBody(
-            "Schedule editor placeholder.\n" +
-                "scheduleId = ${scheduleId ?: "null (new feeding)"}",
-        )
-    }
-}
-
-@Composable
 fun PetEditorPlaceholderScreen(petId: Long?, onBack: () -> Unit) {
     DetailPlaceholderScaffold(
         title = petId?.let { "Edit pet #$it" } ?: "New pet",

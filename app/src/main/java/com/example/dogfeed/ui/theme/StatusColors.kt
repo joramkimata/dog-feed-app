@@ -4,7 +4,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /** Feeding log states used across timeline rows, history and notifications. */
-enum class FeedStatus { FED, SKIPPED, LATE, UPCOMING }
+enum class FeedStatus { FED, SKIPPED, LATE, UPCOMING, MISSED }
 
 /** Container/content pair for one status, mirroring the mockup pill styling. */
 data class StatusColors(val container: Color, val content: Color)
@@ -20,21 +20,25 @@ data class DogFeedStatusPalette(
     val skipped: StatusColors,
     val late: StatusColors,
     val upcoming: StatusColors,
+    val missed: StatusColors,
 ) {
     fun forStatus(status: FeedStatus): StatusColors = when (status) {
         FeedStatus.FED -> fed
         FeedStatus.SKIPPED -> skipped
         FeedStatus.LATE -> late
         FeedStatus.UPCOMING -> upcoming
+        FeedStatus.MISSED -> missed
     }
 }
 
 val LightStatusPalette = DogFeedStatusPalette(
     fed = StatusColors(StatusFedContainerLight, StatusFedLight),
-    // Mockups reuse the amber pair for both Skipped and Late.
+    // Mockups reuse the amber pair for Skipped and Late; Missed (added after
+    // the mockups, in T2.4) joins the same warn family.
     skipped = StatusColors(StatusSkippedContainerLight, StatusSkippedLight),
     late = StatusColors(StatusSkippedContainerLight, StatusSkippedLight),
     upcoming = StatusColors(StatusUpcomingContainerLight, StatusUpcomingLight),
+    missed = StatusColors(StatusSkippedContainerLight, StatusSkippedLight),
 )
 
 val DarkStatusPalette = DogFeedStatusPalette(
@@ -42,6 +46,7 @@ val DarkStatusPalette = DogFeedStatusPalette(
     skipped = StatusColors(StatusSkippedContainerDark, StatusSkippedDark),
     late = StatusColors(StatusSkippedContainerDark, StatusSkippedDark),
     upcoming = StatusColors(StatusUpcomingContainerDark, StatusUpcomingDark),
+    missed = StatusColors(StatusSkippedContainerDark, StatusSkippedDark),
 )
 
 val LocalDogFeedStatusColors = staticCompositionLocalOf { LightStatusPalette }

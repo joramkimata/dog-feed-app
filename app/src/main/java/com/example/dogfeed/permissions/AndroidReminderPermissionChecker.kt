@@ -76,4 +76,14 @@ class AndroidReminderPermissionChecker @Inject constructor(
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             .setData(Uri.fromParts("package", context.packageName, null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /**
+     * The app's system notification-settings page (API 26+), where the
+     * "Allow notifications" master toggle lives. Settings' Settings rows use
+     * this once the onboarding runtime request has been spent.
+     */
+    fun notificationSettingsIntent(): Intent =
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }

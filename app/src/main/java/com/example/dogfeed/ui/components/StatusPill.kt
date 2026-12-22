@@ -26,6 +26,7 @@ fun FeedStatus.label(): String = when (this) {
     FeedStatus.SKIPPED -> "Skipped"
     FeedStatus.LATE -> "Late"
     FeedStatus.UPCOMING -> "Upcoming"
+    FeedStatus.MISSED -> "Missed"
 }
 
 /**
@@ -83,7 +84,7 @@ private fun StatusGlyph(status: FeedStatus, modifier: Modifier) {
                     cap = StrokeCap.Round,
                 )
             }
-            FeedStatus.SKIPPED, FeedStatus.LATE -> {
+            FeedStatus.SKIPPED, FeedStatus.LATE, FeedStatus.MISSED -> {
                 // exclamation mark
                 drawLine(
                     color = color,
