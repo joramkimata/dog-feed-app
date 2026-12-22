@@ -200,11 +200,10 @@ Next up: **Phase 4 / T4.x** per `IMPLEMENTATION_PLAN.md` (polish pass).
 
 ## Build and run
 
-No Gradle wrapper yet — use the cached distribution:
+Build with the committed Gradle wrapper (9.7.1, TASK-16):
 
 ```sh
-GRADLE=/Users/claude-code/.gradle/wrapper/dists/gradle-9.7.1-bin/1w1c7tv4s851m17nbqdsro2tv/gradle-9.7.1/bin/gradle
-cd /Users/claude-code/Documents/dogfeed && $GRADLE :app:assembleDebug
+cd /Users/claude-code/Documents/dogfeed && ./gradlew :app:assembleDebug
 ```
 
 Emulator: use the **DogFeed_Test** AVD only (`~/Library/Android/sdk/emulator/emulator -avd DogFeed_Test`).
@@ -339,8 +338,8 @@ whether this is what they expected. Do not start the next task until they approv
 
 ## Open items
 
-- Generate a Gradle wrapper (builds currently depend on the cached dist above)
-- Rename package `tz.co.izwebgroup.dogfeed` → real app id
+- ~~Generate a Gradle wrapper~~ done in TASK-16 (`./gradlew`, Gradle 9.7.1)
+- ~~Rename package~~ done in TASK-16 → `tz.co.izwebgroup.dogfeed`
 - Unreachable placeholder routes left in the NavHost: `PET_NEW`/`PET_EDIT`
   (T3.4 moved pet add/edit into an in-screen sheet) and `LOG_SHEET` (the FAB
   opens the real log sheet as an overlay). Drop the routes and
