@@ -15,13 +15,6 @@ object DogFeedRoutes {
     const val SCHEDULE_EDIT = "scheduleEditor/{scheduleId}"
     fun scheduleEditor(scheduleId: Long? = null): String =
         scheduleId?.let { "scheduleEditor/$it" } ?: SCHEDULE_NEW
-
-    const val PET_NEW = "petEditor"
-    const val PET_EDIT = "petEditor/{petId}"
-    fun petEditor(petId: Long? = null): String =
-        petId?.let { "petEditor/$it" } ?: PET_NEW
-
-    const val LOG_SHEET = "logSheet"
 }
 
 /** Standard bottom-nav tab switching: single top instance, saved + restored state. */

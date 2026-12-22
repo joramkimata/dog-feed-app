@@ -16,8 +16,6 @@ import tz.co.izwebgroup.dogfeed.permissions.gate
 import tz.co.izwebgroup.dogfeed.ui.onboarding.OnboardingScreen
 import tz.co.izwebgroup.dogfeed.ui.permissions.ReminderPermissionsViewModel
 import tz.co.izwebgroup.dogfeed.ui.components.DogFeedTab
-import tz.co.izwebgroup.dogfeed.ui.editor.PetEditorPlaceholderScreen
-import tz.co.izwebgroup.dogfeed.ui.editor.LogSheetPlaceholderScreen
 import tz.co.izwebgroup.dogfeed.ui.editor.ScheduleEditorScreen
 import tz.co.izwebgroup.dogfeed.ui.history.HistoryScreen
 import tz.co.izwebgroup.dogfeed.ui.home.HomeScreen
@@ -46,9 +44,8 @@ private fun DogFeedNavGraph(navController: NavHostController) {
         composable(DogFeedRoutes.HOME) {
             HomeScreen(
                 onTabSelected = { navController.navigateToTab(it) },
-                // T3.4 moved pet add/edit into an in-screen sheet on the
-                // Pets tab, so "add a pet" lands there instead of the old
-                // pet-editor placeholder route.
+                // T3.4 moved pet add/edit into an in-screen sheet on the Pets
+                // tab, so "add a pet" lands there.
                 onNewPet = { navController.navigateToTab(DogFeedTab.PETS) },
                 onNewSchedule = { navController.navigate(DogFeedRoutes.scheduleEditor()) },
                 onEditSchedule = { id -> navController.navigate(DogFeedRoutes.scheduleEditor(id)) },
@@ -83,24 +80,6 @@ private fun DogFeedNavGraph(navController: NavHostController) {
             ScheduleEditorScreen(
                 onBack = { navController.popBackStack() },
             )
-        }
-        composable(DogFeedRoutes.PET_NEW) {
-            PetEditorPlaceholderScreen(
-                petId = null,
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable(
-            route = DogFeedRoutes.PET_EDIT,
-            arguments = listOf(navArgument("petId") { type = NavType.LongType }),
-        ) { entry ->
-            PetEditorPlaceholderScreen(
-                petId = entry.arguments?.getLong("petId"),
-                onBack = { navController.popBackStack() },
-            )
-        }
-        composable(DogFeedRoutes.LOG_SHEET) {
-            LogSheetPlaceholderScreen(onBack = { navController.popBackStack() })
         }
     }
 }

@@ -340,9 +340,7 @@ whether this is what they expected. Do not start the next task until they approv
 
 - ~~Generate a Gradle wrapper~~ done in TASK-16 (`./gradlew`, Gradle 9.7.1)
 - ~~Rename package~~ done in TASK-16 → `tz.co.izwebgroup.dogfeed`
-- Unreachable placeholder routes left in the NavHost: `PET_NEW`/`PET_EDIT`
-  (T3.4 moved pet add/edit into an in-screen sheet) and `LOG_SHEET` (the FAB
-  opens the real log sheet as an overlay). Drop the routes and
-  `EditorPlaceholderScreens.kt` in Phase 4, or wire them if a deep link ever
-  needs them
+- ~~Unreachable placeholder routes~~ dropped in TASK-16 (`PET_NEW`/`PET_EDIT`/
+  `LOG_SHEET` + `EditorPlaceholderScreens.kt`; pet add/edit lives in the
+  Pets-tab sheet, the FAB opens the real log sheet overlay)
 - Plan drift: plan says targetSdk 35; build uses targetSdk 36 / compileSdk 37.1
