@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -247,7 +247,7 @@ private fun HeroCard(
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = hero.onContainer,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -256,12 +256,13 @@ private fun HeroCard(
                     fontWeight = FontWeight.Bold,
                     color = hero.onContainer,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = state.heroDetail.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = hero.secondaryText,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -272,6 +273,7 @@ private fun HeroCard(
                     .size(68.dp),
                 trackColor = hero.ringTrack,
                 progressColor = hero.ringProgress,
+                contentDescription = "Time until next feeding",
             )
         }
     }
@@ -299,7 +301,9 @@ private fun TimelineRow(
     ) {
         Row(
             modifier = Modifier
-                .height(72.dp)
+                // Minimum, not fixed: at large font scales the two text
+                // lines grow past 72dp and must not clip.
+                .heightIn(min = 72.dp)
                 .padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

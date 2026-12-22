@@ -12,6 +12,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -30,11 +32,19 @@ fun CountdownRing(
     trackColor: Color = MaterialTheme.colorScheme.outlineVariant,
     progressColor: Color = MaterialTheme.colorScheme.primary,
     strokeWidth: Dp = 5.dp,
+    // The ring is a progress graphic, not decoration: pass a label like
+    // "Feeding in 3 hours 20 minutes" so TalkBack can announce it.
+    contentDescription: String? = null,
     content: @Composable () -> Unit = {
         PawIcon(modifier = Modifier.size(26.dp), contentDescription = null)
     },
 ) {
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    Box(
+        modifier = modifier.semantics {
+            if (contentDescription != null) this.contentDescription = contentDescription
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.matchParentSize()) {
             val stroke = strokeWidth.toPx()
             val topLeft = Offset(stroke / 2, stroke / 2)

@@ -7,13 +7,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -122,6 +126,7 @@ fun ScheduleEditorScreen(onBack: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ScheduleEditorContent(
     state: ScheduleEditorState,
@@ -164,7 +169,13 @@ private fun ScheduleEditorContent(
                     .padding(vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
+                // FlowRow (not Row): at large font scales the display-size
+                // time and the meridiem wrap instead of overflowing the
+                // screen; at normal scale it stays a single centered line.
+                FlowRow(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
                     Text(
                         text = state.timeOfDay.format(timeFormat),
                         style = MaterialTheme.typography.displayLarge,
@@ -208,9 +219,9 @@ private fun ScheduleEditorContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp)
-                    .height(56.dp)
+                    .heightIn(min = 56.dp)
                     .border(1.dp, scheme.outline, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -289,7 +300,7 @@ private fun ScheduleEditorContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 28.dp)
-                    .height(56.dp),
+                    .heightIn(min = 56.dp),
             ) {
                 Text(
                     text = "Save schedule",
@@ -377,7 +388,8 @@ private fun StepperGlyphIcon(glyph: StepperGlyph, tint: Color) {
     }
 }
 
-/** Mockup stepper square: 30×30dp, 8dp corners, glyph centered. */
+/** Mockup stepper square: 30×30dp visual, 8dp corners, glyph centered,
+ * inside a transparent 48dp touch target. */
 @Composable
 private fun StepperButton(
     glyph: StepperGlyph,
@@ -388,20 +400,24 @@ private fun StepperButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Surface(
-        color = containerColor,
-        contentColor = contentColor,
-        shape = RoundedCornerShape(8.dp),
+    Box(
         modifier = modifier
-            .size(30.dp)
-            .alpha(if (enabled) 1f else 0.38f)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics(mergeDescendants = true) { contentDescription = description }
             .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize().semantics { contentDescription = description },
+        Surface(
+            color = containerColor,
+            contentColor = contentColor,
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier
+                .size(30.dp)
+                .alpha(if (enabled) 1f else 0.38f),
         ) {
-            StepperGlyphIcon(glyph = glyph, tint = contentColor)
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                StepperGlyphIcon(glyph = glyph, tint = contentColor)
+            }
         }
     }
 }
@@ -421,10 +437,10 @@ private fun PetDropdown(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .border(BorderStroke(1.dp, scheme.outline), RoundedCornerShape(14.dp))
                 .clickable { expanded = true }
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
