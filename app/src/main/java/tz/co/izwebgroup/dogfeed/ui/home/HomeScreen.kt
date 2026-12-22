@@ -34,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,10 +45,8 @@ import tz.co.izwebgroup.dogfeed.ui.components.DogFeedNavScaffold
 import tz.co.izwebgroup.dogfeed.ui.components.DogFeedTab
 import tz.co.izwebgroup.dogfeed.ui.components.EmptyState
 import tz.co.izwebgroup.dogfeed.ui.components.PawIcon
+import tz.co.izwebgroup.dogfeed.ui.theme.LocalDogFeedHeroColors
 import tz.co.izwebgroup.dogfeed.ui.theme.LocalDogFeedStatusColors
-
-/** Mockup's ring track on the primary-filled hero card; no theme token for it. */
-private val HeroRingTrack = Color(0xFFA98A4A)
 
 /**
  * Home dashboard (mockup 01): hero next-feeding card, today's timeline with
@@ -214,21 +211,22 @@ fun HomeScreen(
     }
 }
 
-/** Primary-filled hero card: next feeding, countdown, portion line, progress ring. */
+/** Tinted hero card (colors from LocalDogFeedHeroColors): next feeding,
+ * countdown, portion line, progress ring. */
 @Composable
 private fun HeroCard(
     state: HomeUiState,
     onEdit: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val hero = LocalDogFeedHeroColors.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier),
         shape = RoundedCornerShape(24.dp),
-        color = scheme.primary,
-        contentColor = scheme.onPrimary,
+        color = hero.container,
+        contentColor = hero.onContainer,
     ) {
         Row(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp),
@@ -242,13 +240,13 @@ private fun HeroCard(
                     text = "NEXT FEEDING",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    color = scheme.onPrimaryContainer,
+                    color = hero.secondaryText,
                 )
                 Text(
                     text = state.heroTitle.orEmpty(),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = scheme.onPrimary,
+                    color = hero.onContainer,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -256,13 +254,13 @@ private fun HeroCard(
                     text = state.countdownText,
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = scheme.onPrimary,
+                    color = hero.onContainer,
                     maxLines = 1,
                 )
                 Text(
                     text = state.heroDetail.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onPrimaryContainer,
+                    color = hero.secondaryText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -272,8 +270,8 @@ private fun HeroCard(
                 modifier = Modifier
                     .padding(start = 12.dp)
                     .size(68.dp),
-                trackColor = HeroRingTrack,
-                progressColor = scheme.primaryContainer,
+                trackColor = hero.ringTrack,
+                progressColor = hero.ringProgress,
             )
         }
     }
