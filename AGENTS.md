@@ -251,6 +251,43 @@ Phase 0 is complete and was verified running:
   emulator's `cmd uimode` has no `font` subcommand — set the scale with
   `settings put system font_scale 2.0` and restore with `1.0`.
 
+- TASK-19 (branch `t19-test-hardening`) — T4.3 test hardening: the first
+  **on-device instrumentation suite** (24 tests, green on DogFeed_Test / API 37),
+  complementing the 234 JVM/Robolectric unit tests. New `app/src/androidTest/`
+  source set + custom `DogFeedTestRunner` (Hilt 2.61 has **no** `HiltTestRunner`;
+  the runner swaps in `HiltTestApplication` — skipping seed/worker/alarm
+  start-up — and re-grants POST_NOTIFICATIONS + SCHEDULE_EXACT_ALARM every run,
+  since reinstall drops them). Coverage:
+  - **Data layer on real device SQLite** (not Robolectric):
+    `DogFeedDaoInstrumentedTest` (12) — schedule CRUD, observer
+    ordering/filtering/cascade invalidation, pet-delete cascade, schedule-delete
+    keeps logs (FK SET NULL), timeline join + day boundaries, `observeNextFeed`
+    weekday-bit math, `markLogged`, occurrence/count/since lookups.
+    `LogFeedInstrumentedTest` (5) — the **MISSED-row conversion** branch (a late
+    log converts the existing MISSED row in place; MISSED→SKIPPED; quick-log
+    updates by id; ad-hoc log without a schedule) that the unit `LogFeedTest`
+    never reached. `DogFeedMigrationInstrumentedTest` (2) — the full v1→v2→v3
+    chain over a **genuine v1 artifact** (DDL verbatim from
+    `app/schemas/.../1.json`, identityHash `d9ff5399…`, seeded 2/2/2 rows): legacy
+    data intact post-upgrade, table shape equals a fresh in-memory v3, all five
+    indices survive, writes work after, and a second open doesn't re-run.
+  - **Compose UI on the real app graph** (`createAndroidComposeRule<MainActivity>`
+    under `HiltTestApplication`, so the `@AndroidEntryPoint` activity shares the
+    test's injected `DogFeedDatabase`): `HomeTimelineInstrumentedTest` — hero
+    resolves the next feeding and the "Today" timeline renders the seeded FED log;
+    `ScheduleEditorInstrumentedTest` — fill the editor (pet dropdown, food chip,
+    portion stepper, notes) → save → assert the row persisted via the repository;
+    `HistoryFilterInstrumentedTest` — a per-pet chip narrows the paged visible set.
+    Tests key off existing text/contentDescriptions only — **no `testTag` added to
+    app code**. `BaseDogFeedUiTest` resets the file-backed DB between tests and
+    polls the semantics tree (the screens are Room-flow-driven, so seeds land
+    asynchronously).
+  App-code changes: **none** — tests + build config only. New androidTest deps
+  (androidx.test junit/core/runner, espresso, hilt-android-testing, Compose
+  `ui-test-junit4` + debug-only `ui-test-manifest`). See "Running the
+  instrumentation suite" under Build and run for how to run it and why the green
+  must be verified from the result XML.
+
 Next up: **Phase 4 / T4.x** per `IMPLEMENTATION_PLAN.md` (polish pass).
 
 ## Build and run
@@ -277,6 +314,41 @@ $ADB exec-out screencap -p > screenshot.png                         # for the us
 
 Note: uiautomator dumps omit FloatingActionButton nodes; verify FABs by tapping
 their coordinates or pixel-scanning a screenshot, not by dump text alone.
+
+### Running the instrumentation suite (TASK-19)
+
+The on-device suite lives in `app/src/androidTest/` and runs on **DogFeed_Test**
+only (same AVD rules as above). Full run through Gradle:
+
+```sh
+./gradlew :app:connectedDebugAndroidTest --max-workers=4
+```
+
+For iteration, a direct `am instrument` is faster and sidesteps the flaky Gradle
+device provider (caveat below). Build + install both APKs, then run one class or
+the whole suite:
+
+```sh
+./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --max-workers=4 -q
+ADB=~/Library/Android/sdk/platform-tools/adb
+$ADB install -r -t app/build/outputs/apk/debug/app-debug.apk
+$ADB install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+# one class:
+$ADB shell am instrument -w \
+  -e class tz.co.izwebgroup.dogfeed.ui.HomeTimelineInstrumentedTest \
+  tz.co.izwebgroup.dogfeed.test/tz.co.izwebgroup.dogfeed.DogFeedTestRunner
+# whole suite (drop the -e class flag):
+$ADB shell am instrument -w \
+  tz.co.izwebgroup.dogfeed.test/tz.co.izwebgroup.dogfeed.DogFeedTestRunner
+```
+
+**Verify the green — don't just trust it.** `connectedDebugAndroidTest` has, on
+this emulator, printed BUILD SUCCESSFUL while the XML recorded a crash, and once
+reported "No compatible devices connected" after `system_server` died. Read the
+authoritative counts from
+`app/build/outputs/androidTest-results/connected/debug/TEST-*.xml`; the root tag
+is `<testsuites>` (a parser that only looks for `<testsuite>` at the root reads
+zero). A Kotlin-only compile check is `./gradlew :app:compileDebugAndroidTestKotlin`.
 
 ### App id and release signing (decided in TASK-16)
 
@@ -310,6 +382,11 @@ their coordinates or pixel-scanning a screenshot, not by dump text alone.
 - Application id is `tz.co.izwebgroup.dogfeed` since TASK-16 (was
   `com.example.dogfeed`); device commands like `run-as`, `pm clear` and the
   launcher component all use the new one.
+- **Hilt 2.61 ships no `HiltTestRunner`.** Instrumentation uses the custom
+  `tz.co.izwebgroup.dogfeed.DogFeedTestRunner` (an `AndroidJUnitRunner` that swaps
+  in `HiltTestApplication` and re-grants runtime permissions each run), wired via
+  `testInstrumentationRunner` in `app/build.gradle.kts`. `androidx.test:runner` is
+  declared explicitly because Hilt no longer pulls it transitively.
 
 ## Phase 3 UI gotchas (from T3.1 — keep appending)
 

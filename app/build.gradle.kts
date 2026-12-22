@@ -29,6 +29,10 @@ android {
         targetSdk = 36
         versionCode = 2
         versionName = "1.0.0"
+        // Swaps the real DogFeedApplication for Hilt's HiltTestApplication in
+        // the instrumentation process (T4.3), so tests get the app's Hilt
+        // graph without its start-up side effects (seed/worker/alarms).
+        testInstrumentationRunner = "tz.co.izwebgroup.dogfeed.DogFeedTestRunner"
     }
 
     signingConfigs {
@@ -117,4 +121,18 @@ dependencies {
     testImplementation(libs.androidx.room.testing)
     testImplementation(libs.androidx.paging.common)
     testImplementation(libs.androidx.arch.core.testing)
+
+    // Instrumentation (T4.3): DAO/migration tests on a real device SQLite and
+    // Compose UI tests against the real app graph.
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(libs.hilt.android.testing)
+    kspAndroidTest(libs.hilt.compiler)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
 }
