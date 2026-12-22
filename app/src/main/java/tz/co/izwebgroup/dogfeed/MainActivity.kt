@@ -3,6 +3,7 @@ package tz.co.izwebgroup.dogfeed
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import tz.co.izwebgroup.dogfeed.ui.motion.ProvideDogFeedMotion
 import tz.co.izwebgroup.dogfeed.ui.navigation.DogFeedApp
 import tz.co.izwebgroup.dogfeed.ui.theme.DogFeedTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -13,7 +14,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             DogFeedTheme {
-                DogFeedApp()
+                // Motion layer: reads the system reduce-motion state and keeps
+                // LocalDogFeedMotion in sync on every resume (TASK-20).
+                ProvideDogFeedMotion {
+                    DogFeedApp()
+                }
             }
         }
     }

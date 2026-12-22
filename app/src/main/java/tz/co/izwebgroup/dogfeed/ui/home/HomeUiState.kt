@@ -60,6 +60,16 @@ data class HomeUiState(
     val ringProgress: Float
         get() = nextFeed?.let { ringProgressFrom(it, now) } ?: 0f
 
+    /**
+     * True when the next feeding is due or within the last 15% of its
+     * interval — the hero ring pulses gently then (TASK-20 motion pass).
+     */
+    val feedingTimeNear: Boolean
+        get() {
+            val feed = nextFeed ?: return false
+            return !now.isBefore(feed.nextAt) || ringProgress >= 0.85f
+        }
+
     /** True when today's rows span more than one pet; row titles then carry the pet name. */
     val multiPetToday: Boolean
         get() = timeline.mapTo(mutableSetOf()) { it.petId }.size > 1

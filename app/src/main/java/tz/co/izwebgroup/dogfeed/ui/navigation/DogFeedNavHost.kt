@@ -19,6 +19,7 @@ import tz.co.izwebgroup.dogfeed.ui.components.DogFeedTab
 import tz.co.izwebgroup.dogfeed.ui.editor.ScheduleEditorScreen
 import tz.co.izwebgroup.dogfeed.ui.history.HistoryScreen
 import tz.co.izwebgroup.dogfeed.ui.home.HomeScreen
+import tz.co.izwebgroup.dogfeed.ui.motion.DogFeedNavTransitions
 import tz.co.izwebgroup.dogfeed.ui.pets.PetsScreen
 import tz.co.izwebgroup.dogfeed.ui.settings.SettingsScreen
 
@@ -40,8 +41,24 @@ fun DogFeedApp() {
 
 @Composable
 private fun DogFeedNavGraph(navController: NavHostController) {
+    // Motion layer (TASK-20): tab switches fade + rise, the schedule editor
+    // pushes on a spring. All null (instant swaps) under reduced motion.
+    val tabEnter = DogFeedNavTransitions.tabEnter()
+    val tabExit = DogFeedNavTransitions.tabExit()
+    val tabPopEnter = DogFeedNavTransitions.tabPopEnter()
+    val tabPopExit = DogFeedNavTransitions.tabPopExit()
+    val detailEnter = DogFeedNavTransitions.detailEnter()
+    val detailExit = DogFeedNavTransitions.detailExit()
+    val detailPopExit = DogFeedNavTransitions.detailPopExit()
+
     NavHost(navController = navController, startDestination = DogFeedRoutes.HOME) {
-        composable(DogFeedRoutes.HOME) {
+        composable(
+            route = DogFeedRoutes.HOME,
+            enterTransition = { tabEnter },
+            exitTransition = { tabExit },
+            popEnterTransition = { tabPopEnter },
+            popExitTransition = { tabPopExit },
+        ) {
             HomeScreen(
                 onTabSelected = { navController.navigateToTab(it) },
                 // T3.4 moved pet add/edit into an in-screen sheet on the Pets
@@ -51,22 +68,45 @@ private fun DogFeedNavGraph(navController: NavHostController) {
                 onEditSchedule = { id -> navController.navigate(DogFeedRoutes.scheduleEditor(id)) },
             )
         }
-        composable(DogFeedRoutes.PETS) {
+        composable(
+            route = DogFeedRoutes.PETS,
+            enterTransition = { tabEnter },
+            exitTransition = { tabExit },
+            popEnterTransition = { tabPopEnter },
+            popExitTransition = { tabPopExit },
+        ) {
             PetsScreen(
                 onTabSelected = { navController.navigateToTab(it) },
             )
         }
-        composable(DogFeedRoutes.HISTORY) {
+        composable(
+            route = DogFeedRoutes.HISTORY,
+            enterTransition = { tabEnter },
+            exitTransition = { tabExit },
+            popEnterTransition = { tabPopEnter },
+            popExitTransition = { tabPopExit },
+        ) {
             HistoryScreen(
                 onTabSelected = { navController.navigateToTab(it) },
             )
         }
-        composable(DogFeedRoutes.SETTINGS) {
+        composable(
+            route = DogFeedRoutes.SETTINGS,
+            enterTransition = { tabEnter },
+            exitTransition = { tabExit },
+            popEnterTransition = { tabPopEnter },
+            popExitTransition = { tabPopExit },
+        ) {
             SettingsScreen(
                 onTabSelected = { navController.navigateToTab(it) },
             )
         }
-        composable(DogFeedRoutes.SCHEDULE_NEW) {
+        composable(
+            route = DogFeedRoutes.SCHEDULE_NEW,
+            enterTransition = { detailEnter },
+            exitTransition = { detailExit },
+            popExitTransition = { detailPopExit },
+        ) {
             ScheduleEditorScreen(
                 onBack = { navController.popBackStack() },
             )
@@ -74,6 +114,9 @@ private fun DogFeedNavGraph(navController: NavHostController) {
         composable(
             route = DogFeedRoutes.SCHEDULE_EDIT,
             arguments = listOf(navArgument("scheduleId") { type = NavType.LongType }),
+            enterTransition = { detailEnter },
+            exitTransition = { detailExit },
+            popExitTransition = { detailPopExit },
         ) {
             // The scheduleId argument reaches ScheduleEditorViewModel via
             // its SavedStateHandle, so the screen needs no extra parameter.

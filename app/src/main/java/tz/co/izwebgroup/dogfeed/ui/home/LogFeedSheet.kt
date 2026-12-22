@@ -26,6 +26,7 @@ import tz.co.izwebgroup.dogfeed.data.local.entity.FeedingStatus
 import tz.co.izwebgroup.dogfeed.data.local.entity.Pet
 import tz.co.izwebgroup.dogfeed.data.notifications.ReminderTexts
 import tz.co.izwebgroup.dogfeed.ui.components.FilterChipRow
+import tz.co.izwebgroup.dogfeed.ui.motion.dogFeedSheetEntrance
 import java.time.format.DateTimeFormatter
 
 private val chipTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -65,7 +66,10 @@ fun LogFeedSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 32.dp),
+                .padding(bottom = 32.dp)
+                // M3 slides the sheet itself in; the content lifts behind it
+                // so the sheet feels layered (TASK-20 motion pass).
+                .dogFeedSheetEntrance(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(

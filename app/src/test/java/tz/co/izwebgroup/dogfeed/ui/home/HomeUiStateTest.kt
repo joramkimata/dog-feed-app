@@ -106,6 +106,31 @@ class HomeUiStateTest {
         assertEquals(0.5f, ringProgressFrom(feed, midpoint), 0.001f)
     }
 
+    @Test
+    fun `feeding time near is true when due or in the last 15 percent of the interval`() {
+        val nextAt = LocalDateTime.of(2026, 12, 21, 18, 0)
+        val feed = NextFeed(schedule = dinner, pet = dog, nextAt = nextAt)
+
+        // No next feeding: nothing can be near.
+        assertFalse(HomeUiState(now = nextAt.minusHours(1)).feedingTimeNear)
+
+        // Due (now == nextAt): near.
+        assertTrue(HomeUiState(now = nextAt, nextFeed = feed).feedingTimeNear)
+
+        // Daily 18:00 schedule: previous occurrence yesterday 18:00, so the
+        // interval is 24 h; 17:15 is ~97% elapsed -> near (ring pulses).
+        assertTrue(
+            HomeUiState(now = LocalDateTime.of(2026, 12, 21, 17, 15), nextFeed = feed)
+                .feedingTimeNear,
+        )
+
+        // 10:00 is only ~67% elapsed -> not near.
+        assertFalse(
+            HomeUiState(now = LocalDateTime.of(2026, 12, 21, 10, 0), nextFeed = feed)
+                .feedingTimeNear,
+        )
+    }
+
     // endregion
 
     // region labels

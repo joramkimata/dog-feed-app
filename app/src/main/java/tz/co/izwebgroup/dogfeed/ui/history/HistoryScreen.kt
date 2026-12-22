@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +39,10 @@ import tz.co.izwebgroup.dogfeed.ui.components.EmptyState
 import tz.co.izwebgroup.dogfeed.ui.components.ErrorState
 import tz.co.izwebgroup.dogfeed.ui.components.FilterChipRow
 import tz.co.izwebgroup.dogfeed.ui.components.SectionCard
+import tz.co.izwebgroup.dogfeed.ui.motion.RowEntranceTracker
+import tz.co.izwebgroup.dogfeed.ui.motion.dogFeedRiseEntrance
+import tz.co.izwebgroup.dogfeed.ui.motion.dogFeedRowEntrance
+import tz.co.izwebgroup.dogfeed.ui.motion.rememberCountUp
 import java.time.LocalDate
 
 /**
@@ -78,7 +82,9 @@ fun HistoryScreen(
             summary?.let { weekly ->
                 WeeklySummaryCard(
                     summary = weekly,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .dogFeedRiseEntrance()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
             HistoryList(
@@ -114,6 +120,9 @@ private fun HistoryList(
     val logs = remember(pagingItems.itemCount) {
         (0 until pagingItems.itemCount).mapNotNull { pagingItems[it] }
     }
+    // Staggered entrances (TASK-20): each row plays once per log id, so
+    // scrolling back never replays a row but newly logged feedings animate in.
+    val rowTracker = remember { RowEntranceTracker() }
 
     LazyColumn(
         modifier = modifier,
@@ -141,10 +150,22 @@ private fun HistoryList(
                 }
             }
         } else {
+            var rowIndex = 0
             HistoryGrouper.group(logs, today).forEach { group ->
                 item { HistoryGroupHeader(group.label) }
-                items(group.rows) { log ->
-                    HistoryLogRow(HistoryRows.build(log, lookup))
+                itemsIndexed(
+                    items = group.rows,
+                    key = { _, log -> "row-${log.id}" },
+                ) { _, log ->
+                    HistoryLogRow(
+                        row = HistoryRows.build(log, lookup),
+                        modifier = Modifier.dogFeedRowEntrance(
+                            tracker = rowTracker,
+                            key = "row-${log.id}",
+                            index = rowIndex,
+                        ),
+                    )
+                    rowIndex++
                 }
             }
         }
@@ -169,8 +190,14 @@ private fun HistoryGroupHeader(label: String) {
 }
 
 @Composable
-private fun HistoryLogRow(row: HistoryRowModel) {
-    SectionCard(contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp)) {
+private fun HistoryLogRow(
+    row: HistoryRowModel,
+    modifier: Modifier = Modifier,
+) {
+    SectionCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text(
@@ -219,8 +246,10 @@ private fun WeeklySummaryCard(summary: WeeklySummary, modifier: Modifier = Modif
                 )
                 Spacer(Modifier.height(2.dp))
                 if (summary.decided > 0) {
+                    // On-time count counts up when the screen appears (TASK-20).
+                    val animatedOnTime = rememberCountUp(summary.onTime)
                     Text(
-                        text = "${summary.onTime} / ${summary.decided} feeds on time",
+                        text = "$animatedOnTime / ${summary.decided} feeds on time",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
