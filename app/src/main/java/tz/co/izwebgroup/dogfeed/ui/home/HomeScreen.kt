@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,6 +45,15 @@ import tz.co.izwebgroup.dogfeed.ui.components.DogFeedNavScaffold
 import tz.co.izwebgroup.dogfeed.ui.components.DogFeedTab
 import tz.co.izwebgroup.dogfeed.ui.components.EmptyState
 import tz.co.izwebgroup.dogfeed.ui.components.PawIcon
+import tz.co.izwebgroup.dogfeed.ui.motion.CelebrationBurst
+import tz.co.izwebgroup.dogfeed.ui.motion.RowEntranceTracker
+import tz.co.izwebgroup.dogfeed.ui.motion.dogFeedDialogEntrance
+import tz.co.izwebgroup.dogfeed.ui.motion.dogFeedRingPulse
+import tz.co.izwebgroup.dogfeed.ui.motion.dogFeedRiseEntrance
+import tz.co.izwebgroup.dogfeed.ui.motion.dogFeedRowEntrance
+import tz.co.izwebgroup.dogfeed.ui.motion.rememberCelebrationBurst
+import tz.co.izwebgroup.dogfeed.ui.motion.rememberCountUp
+import tz.co.izwebgroup.dogfeed.ui.motion.rememberRingSweep
 import tz.co.izwebgroup.dogfeed.ui.theme.LocalDogFeedHeroColors
 import tz.co.izwebgroup.dogfeed.ui.theme.LocalDogFeedStatusColors
 
@@ -65,6 +74,9 @@ fun HomeScreen(
     val state by viewModel.state.collectAsState()
     var sheetOpen by remember { mutableStateOf(false) }
     var quickLogItem by remember { mutableStateOf<TimelineItem?>(null) }
+    // Motion layer (TASK-20): staggered row entrances + the feed-logged burst.
+    val rowTracker = remember { RowEntranceTracker() }
+    val celebration = rememberCelebrationBurst()
 
     DogFeedNavScaffold(
         currentTab = DogFeedTab.HOME,
@@ -152,6 +164,7 @@ fun HomeScreen(
                         HeroCard(
                             state = state,
                             onEdit = nextScheduleId?.let { id -> { onEditSchedule(id) } },
+                            modifier = Modifier.dogFeedRiseEntrance(),
                         )
                     }
                     item(key = "today-header") {
@@ -159,17 +172,25 @@ fun HomeScreen(
                             text = "Today",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 8.dp, top = 8.dp),
+                            modifier = Modifier
+                                .padding(start = 8.dp, top = 8.dp)
+                                .dogFeedRowEntrance(rowTracker, key = "today-header", index = 1),
                         )
                     }
-                    items(state.timeline, key = { item ->
-                        item.logId?.let { "log-$it" }
+                    itemsIndexed(
+                        items = state.timeline,
+                        key = { _, item ->
+                            item.logId?.let { "log-$it" }
+                                ?: "upcoming-${item.scheduleId}-${item.plannedAtMillis}"
+                        },
+                    ) { index, item ->
+                        val rowKey = item.logId?.let { "log-$it" }
                             ?: "upcoming-${item.scheduleId}-${item.plannedAtMillis}"
-                    }) { item ->
                         TimelineRow(
                             item = item,
                             state = state,
                             onClick = { quickLogItem = item },
+                            modifier = Modifier.dogFeedRowEntrance(rowTracker, key = rowKey, index = index + 2),
                         )
                     }
                     if (state.showStreak) {
@@ -186,6 +207,8 @@ fun HomeScreen(
                     state = state,
                     onFed = {
                         viewModel.quickLog(item, FeedingStatus.FED)
+                        // A logged feeding earns the little burst (TASK-20).
+                        celebration.trigger()
                         quickLogItem = null
                     },
                     onSkipped = {
@@ -195,6 +218,10 @@ fun HomeScreen(
                     onDismiss = { quickLogItem = null },
                 )
             }
+
+            // Feed-logged celebration: last child so it draws above the list;
+            // the Canvas never intercepts touches.
+            CelebrationBurst(celebration, Modifier.matchParentSize())
         }
 
         if (sheetOpen && state.pets.isNotEmpty()) {
@@ -203,6 +230,7 @@ fun HomeScreen(
                 schedules = state.schedules,
                 onDismiss = { sheetOpen = false },
                 onSave = { petId, scheduleId, status, note ->
+                    if (status == FeedingStatus.FED) celebration.trigger()
                     viewModel.logFed(petId, scheduleId, status, note)
                     sheetOpen = false
                 },
@@ -267,10 +295,13 @@ private fun HeroCard(
                 )
             }
             CountdownRing(
-                progress = state.ringProgress,
+                // Sweeps in from empty on screen entry, then eases with each
+                // 15s countdown tick; pulses gently once feeding time is near.
+                progress = rememberRingSweep(state.ringProgress),
                 modifier = Modifier
                     .padding(start = 12.dp)
-                    .size(68.dp),
+                    .size(68.dp)
+                    .dogFeedRingPulse(state.feedingTimeNear),
                 trackColor = hero.ringTrack,
                 progressColor = hero.ringProgress,
                 contentDescription = "Time until next feeding",
@@ -285,10 +316,11 @@ private fun TimelineRow(
     item: TimelineItem,
     state: HomeUiState,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .border(
                 width = 1.dp,
@@ -367,8 +399,11 @@ private fun StreakCard(state: HomeUiState, modifier: Modifier = Modifier) {
                 contentDescription = null,
             )
             Column {
+                // Count-up on screen entry (TASK-20); same wording as
+                // HomeUiState.streakTitle, which stays the tested source of truth.
+                val animatedDays = rememberCountUp(state.streakDays)
                 Text(
-                    text = state.streakTitle,
+                    text = "$animatedDays-day streak!",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = fed.content,
@@ -398,9 +433,15 @@ private fun QuickLogDialog(
             Text(
                 "${HomeUiState.rowTitle(item, state.multiPetToday)} · " +
                     HomeUiState.formatTime(item.plannedAtMillis),
+                modifier = Modifier.dogFeedDialogEntrance(),
             )
         },
-        text = { Text("Log this feeding as") },
+        text = {
+            Text(
+                "Log this feeding as",
+                modifier = Modifier.dogFeedDialogEntrance(),
+            )
+        },
         confirmButton = {
             TextButton(onClick = onFed) { Text("Fed") }
         },

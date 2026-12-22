@@ -68,6 +68,8 @@ import tz.co.izwebgroup.dogfeed.ui.components.DogFeedNavScaffold
 import tz.co.izwebgroup.dogfeed.ui.components.DogFeedTab
 import tz.co.izwebgroup.dogfeed.ui.components.EmptyState
 import tz.co.izwebgroup.dogfeed.ui.components.PawIcon
+import tz.co.izwebgroup.dogfeed.ui.motion.dogFeedDialogEntrance
+import tz.co.izwebgroup.dogfeed.ui.motion.dogFeedSheetEntrance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
@@ -151,11 +153,12 @@ fun PetsScreen(
     uiState.pendingDelete?.let { pet ->
         AlertDialog(
             onDismissRequest = viewModel::cancelDelete,
-            title = { Text("Remove ${pet.name}?") },
+            title = { Text("Remove ${pet.name}?", modifier = Modifier.dogFeedDialogEntrance()) },
             text = {
                 Text(
                     "This also removes ${pet.name}'s feeding schedules and " +
                         "history. This can't be undone.",
+                    modifier = Modifier.dogFeedDialogEntrance(),
                 )
             },
             confirmButton = {
@@ -405,7 +408,9 @@ private fun PetEditSheet(
                 // Scrollable so the sheet never clips at large font scales.
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 24.dp)
+                // Content lifts behind the sheet's own slide-in (TASK-20).
+                .dogFeedSheetEntrance(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(

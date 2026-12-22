@@ -251,7 +251,70 @@ Phase 0 is complete and was verified running:
   emulator's `cmd uimode` has no `font` subcommand — set the scale with
   `settings put system font_scale 2.0` and restore with `1.0`.
 
+- TASK-20 (branch `t20-motion-pass`) — full motion pass: spring screen
+  transitions + sheet/dialog entrances, staggered Home/History list
+  entrances, animated stat counters, hero-ring sweep + near-feeding pulse,
+  and a one-shot paw/confetti celebration when a feed is logged. All motion
+  lives in `ui/motion/` and collapses to instant end states under reduce
+  motion — see "Motion system" below. 239 unit tests green (4 reduce-motion
+  policy + 1 `feedingTimeNear` added).
+
 Next up: **Phase 4 / T4.x** per `IMPLEMENTATION_PLAN.md` (polish pass).
+
+## Motion system (TASK-20)
+
+All animation code lives in `app/src/main/java/tz/co/izwebgroup/dogfeed/ui/motion/`:
+
+- `DogFeedMotion.kt` — `DogFeedMotion(animationsEnabled)` behind
+  `LocalDogFeedMotion` (static, default enabled); `ReduceMotionPolicy`
+  (pure, unit-tested); `SystemMotionSettings` (reads the live scales);
+  `ProvideDogFeedMotion` wraps the app in `MainActivity` and **re-reads the
+  setting on every `ON_RESUME`**, so toggling reduce motion in system
+  settings applies when the app resumes, no relaunch.
+- `MotionSpecs.kt` — durations/springs (`DogFeedMotionSpecs`) plus the
+  entrance modifiers: `dogFeedRiseEntrance` (fade + rise, hero/weekly card),
+  `dogFeedDialogEntrance` (scale + fade), `dogFeedSheetEntrance` (rise + fade).
+- `NavTransitions.kt` — `DogFeedNavTransitions`: tab switches fade + slight
+  spring rise; schedule editor pushes/pops slide horizontally on a spring.
+  Every transition returns `null` (instant) under reduce motion.
+- `Stagger.kt` — `RowEntranceTracker` + `Modifier.dogFeedRowEntrance`:
+  per-key, play-once fade + rise with a 45ms/index stagger (capped at 10
+  steps). The tracker is what makes it play once per row key — scrolling
+  back never replays.
+- `CountUp.kt` — `rememberCountUp(target)` animates 0→target (750ms);
+  used by the streak title and History's on-time percentage.
+- `RingMotion.kt` — `rememberRingSweep` (900ms sweep from 0) +
+  `Modifier.dogFeedRingPulse`: **exactly 3 finite scale pulses** when the
+  next feed is near (`HomeUiState.feedingTimeNear`: due, or ≥85% through
+  the interval), then it rests.
+- `Celebration.kt` — `CelebrationBurst` + `rememberCelebrationBurst()`:
+  a 1000ms one-shot Canvas burst (paws, circles, confetti in brand colors,
+  deterministic golden-angle layout) triggered by `trigger()` when a feed
+  is logged FED (quick-log dialog and log-sheet save).
+
+### Reduce motion
+
+Android has **no public API to read the accessibility "remove animations"
+flag** (`AccessibilityManager.isReduceMotionEnabled` is iOS-only; the SDK
+class has no such method). The system's mechanism is the three
+`Settings.Global` scales — `window_animation_scale`,
+`transition_animation_scale`, `animator_duration_scale` — and the
+accessibility Motion toggle works by zeroing them. So
+`ReduceMotionPolicy` reduces motion when **any** scale is ≤ 0, and every
+helper in the package returns its end state immediately (no frames at
+all). Compose animations ignore the scales by themselves, which is why the
+app reads them.
+
+### Test-idling guidance (matters for Compose UI tests)
+
+`createAndroidComposeRule` idles on `ComposeIdlingResource`; an animation
+that never ends stalls every test that waits on it. **Every animation in
+this app is finite** — one-shot tweens/springs, and the ring pulse capped
+at 3 repeats. Keep it that way: never add `infiniteRepeatable`, looping
+shimmers or unbounded `LaunchedEffect` animators on content UI tests may
+touch. If a test needs to wait for motion, ~1s covers the longest
+one-shot (celebration burst); staggered rows settle in ≈ duration +
+10 × 45ms.
 
 ## Build and run
 
