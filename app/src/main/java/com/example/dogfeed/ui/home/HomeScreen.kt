@@ -16,8 +16,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,6 +74,11 @@ fun HomeScreen(
         onTabSelected = onTabSelected,
         title = "DogFeed",
         topBarActions = {
+            // The only entry point to the schedule editor on a populated
+            // device; the empty state offers the same route as a card action.
+            IconButton(onClick = onNewSchedule) {
+                Icon(Icons.Filled.Add, contentDescription = "New feeding")
+            }
             state.avatarInitial?.let { initial ->
                 Surface(
                     modifier = Modifier

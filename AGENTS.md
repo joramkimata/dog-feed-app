@@ -178,8 +178,19 @@ Phase 0 is complete and was verified running:
   under `databases/`; `WorkSpec.state` 0 ENQUEUED / 1 RUNNING / 2 SUCCEEDED /
   3 FAILED; periodic work resets `run_attempt_count` on each reschedule.
 
-Next up: **Phase 3 / T3.1** — home dashboard per `01_home.png` (first real
-screen; will also be where a MISSED/UPCOMING timeline first becomes visible).
+- Phase 3 (T3.1–T3.5, branch `phase3-screens`, PR pending) — all five real
+  screens implemented, integrated and device-verified: Home dashboard
+  (hero + today timeline + streak), schedule editor (create/edit + M3
+  time picker), paged History (All/This week/per-pet filters, weekly card),
+  Pets (cards, add/edit sheet, photo pipeline into `files/pet_photos/`,
+  remove-confirm), Settings (permission mirror, quiet hours, test
+  notification, about). Room v2 adds `feeding_schedules.notes`
+  (`MIGRATION_1_2`, verified in place over a v1 install). 226 unit tests
+  green. Placeholders deleted except the log sheet + pet shims in
+  `ui/editor/EditorPlaceholderScreens.kt`.
+
+Next up: **Phase 4 / T4.x** per `IMPLEMENTATION_PLAN.md` (polish pass; see
+Open items for the reconcile backfill defect to fix first).
 
 ## Build and run
 
@@ -234,9 +245,69 @@ their coordinates or pixel-scanning a screenshot, not by dump text alone.
   test scheduler.
 - Compose BOM 2026.12.00: plain `FilterChip` is stable (no opt-in needed), but
   `ModalBottomSheet` still requires `@OptIn(ExperimentalMaterial3Api::class)`.
-- The shared `StatusPill` covers `FeedStatus` only (no MISSED). Home renders
-  MISSED through the local pill in `ui/home/TimelineStatusPill.kt`; a later
-  phase can fold MISSED into the shared palette and delete that file.
+- The shared `StatusPill` now covers every `FeedStatus` **including MISSED**
+  (folded in during Phase 3 integration: `FeedStatus.MISSED` + a `missed` pair
+  in `DogFeedStatusPalette`, sharing the Skipped/Late glyph and amber-warn
+  colors). `ui/home/TimelineStatusPill.kt` and `ui/history/HistoryStatusPill.kt`
+  are pure `TimelineStatus`/`HistoryRowStatus` → `FeedStatus` mappers now —
+  don't add styling to them.
+
+## Device-verification learnings (Phase 3 integration — keep appending)
+
+Automation facts for DogFeed_Test (API 37), all learned the hard way:
+
+- **`adb root` is refused** ("production builds") — the device clock cannot
+  be moved. Arrange time-dependent states by editing
+  `feeding_schedules.timeOfDay` (seconds since midnight) in the DB instead.
+- **`pidof` returns empty inside `run-as`.** Get the pid with
+  `run-as com.example.dogfeed ps -e -o PID,NAME | grep dogfeed`, then kill it
+  with `run-as … kill <pid>` (SIGKILL — `am force-stop` would cancel alarms).
+- **DB edit workflow:** kill the app → pull `dogfeed.db` + `-wal` + `-shm` via
+  `run-as … cat databases/<f>` → edit on host with `sqlite3` → push back with
+  `run-as … sh -c 'cat > databases/<f>'`. **After editing, also delete the
+  device's `-wal`/`-shm`** (or pull them together with the edited main file):
+  a stale WAL left on the device replays over the pushed main file on next
+  launch and resurrects deleted rows (cost a debug cycle: "deleted" MISSED
+  logs reappeared because the host-side `sqlite3` checkpoint had merged and
+  removed the local WAL, so only the main file was pushed).
+- **The soft keyboard renders blank and steals key events.** Gboard's window
+  exists (`mInputShown=true`) but paints nothing, and while it is shown
+  `input text`/keyevents go to it and vanish. To type into a Compose field:
+  tap the field → `KEYCODE_BACK` (hides the IME, focus stays) → `input text`.
+  The **last character of each `input text` call often drops** — type a
+  sacrificial trailing char (`'Rexz'`) and verify via `uiautomator dump`;
+  re-check `mInputShown` before every key burst (the IME re-shows itself).
+- **M3 `TimePickerDialog` exposes its clock positions as content-desc**
+  (`"9 o'clock"`, `"0 minutes"`, `"Select AM or PM"`) — dump, find the node,
+  tap it. No typing needed. The schedule editor's picker and Settings'
+  quiet-hours picker are both this dialog.
+- **FABs are invisible to `uiautomator dump`.** Locate them by pixel-scanning
+  a screenshot: `sips -s format bmp shot.png --out x.bmp`, parse the 32bpp
+  BMP in pure Python (no PIL/ImageMagick on this host; note `sips` writes
+  top-down, 4-byte pixels). Home's extended FAB (primaryContainer `#FFDFA6`)
+  sits at center (886, 2011); tapping y≈2130 hits the bottom nav instead.
+- Bottom-nav tab centers: Home (127,2274), Pets (403,2274), History (677,2274),
+  Settings (953,2274). Home top bar: "+" (880,220), avatar (985,220).
+- Screenshots taken immediately after `am start` can capture a blank white
+  launch frame — re-navigate (tap a tab) and wait ~3 s before `screencap`.
+- Layouts shift when a snackbar appears or the IME shows/hides: always re-dump
+  for coordinates before tapping; never reuse stale bounds.
+- `ObserveTodayTimeline` derives UPCOMING rows only for schedules with **no
+  log today**; a schedule that already has any log today renders only its
+  logged rows (a backdated MISSED log can hide later occurrences the same
+  day — designed behavior, but surprising when inspecting the timeline).
+
+## Known defect (found during Phase 3 integration — fix before Phase 4 polish)
+
+`ReconcileMissedFeedings` looks back `WINDOW_DAYS = 7` and marks **every**
+unlogged past occurrence of an enabled schedule MISSED. `FeedingSchedule` has
+no `createdAt`, so a **newly created** schedule gets a week of bogus MISSED
+logs on the next reconcile pass (app start / worker tick). Repro on device:
+created "Max · Dinner 22:20 M–F" at 03:24 → restart → 5 MISSED rows for
+Dec 15–18 + 21 (days before the schedule existed), polluting History and the
+weekly card. Fix needs a schema decision (e.g. `createdAt` column + v3
+migration, skipping occurrences before it) — deliberately **not** fixed in the
+integration PR, which must stay behavior-neutral for merged T2.x logic.
 
 ## Workflow rule (user-mandated — follow for every task)
 
@@ -248,5 +319,11 @@ whether this is what they expected. Do not start the next task until they approv
 
 - Generate a Gradle wrapper (builds currently depend on the cached dist above)
 - Rename package `com.example.dogfeed` → real app id
-- Settings screen has no mockup yet (plan specs it; placeholder screen notes this)
+- **Reconcile backfill defect:** newly created schedules get 7 days of bogus
+  MISSED logs (see "Known defect" above) — needs a `createdAt`-style guard
+- Unreachable placeholder routes left in the NavHost: `PET_NEW`/`PET_EDIT`
+  (T3.4 moved pet add/edit into an in-screen sheet) and `LOG_SHEET` (the FAB
+  opens the real log sheet as an overlay). Drop the routes and
+  `EditorPlaceholderScreens.kt` in Phase 4, or wire them if a deep link ever
+  needs them
 - Plan drift: plan says targetSdk 35; build uses targetSdk 36 / compileSdk 37.1
