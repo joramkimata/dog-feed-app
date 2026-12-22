@@ -8,3 +8,8 @@
 .externalNativeBuild
 .cxx
 .kotlin
+
+# Sideload release signing (TASK-16) — never commit these.
+keystore.properties
+*.jks
+*.keystore

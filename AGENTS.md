@@ -187,14 +187,22 @@ Phase 0 is complete and was verified running:
   notification, about). Room v2 adds `feeding_schedules.notes`
   (`MIGRATION_1_2`, verified in place over a v1 install). Placeholders
   deleted except the log sheet + pet shims in
-  `ui/editor/EditorPlaceholderScreens.kt`.
+  `ui/editor/EditorPlaceholderScreens.kt` (shims dropped in TASK-16).
 
-- TASK-14 (branch `t14-missed-backfill-fix`, PR pending) — Room v3 adds
+- TASK-14 (branch `t14-missed-backfill-fix`, PR #9 merged) — Room v3 adds
   `feeding_schedules.createdAt` (`MIGRATION_2_3`, `DEFAULT 0` legacy
   sentinel) and the reconcile guard that skips occurrences predating the
   schedule; `UpsertSchedule` owns the column. Kills the bogus-MISSED
   backfill defect (see "Fixed defect" below for the semantics). 234 unit
   tests green; v2→v3 migration + repro verified on device.
+
+- Phase 4 started (TASK-16, branch `t16-housekeeping`, PR pending) — app id
+  renamed `com.example.dogfeed` → `tz.co.izwebgroup.dogfeed` (user's choice;
+  installs as a **new app**, old data does not carry over), Gradle wrapper
+  9.7.1 committed, unreachable `PET_NEW`/`PET_EDIT`/`LOG_SHEET` routes +
+  `EditorPlaceholderScreens.kt` dropped, release signing config +
+  `versionName "1.0.0"` / `versionCode 2`. See "App id and release signing"
+  under Build and run.
 
 Next up: **Phase 4 / T4.x** per `IMPLEMENTATION_PLAN.md` (polish pass).
 
@@ -223,6 +231,26 @@ $ADB exec-out screencap -p > screenshot.png                         # for the us
 Note: uiautomator dumps omit FloatingActionButton nodes; verify FABs by tapping
 their coordinates or pixel-scanning a screenshot, not by dump text alone.
 
+### App id and release signing (decided in TASK-16)
+
+- **Application id / namespace: `tz.co.izwebgroup.dogfeed`** (user's chosen
+  id). The old `com.example.dogfeed` install on test devices stays
+  untouched — different applicationId = different app on the device.
+- **Sideload-only release signing.** The keystore lives **outside the repo**
+  at `~/.dogfeed/keystore.jks` (alias `dogfeed`, store+key password
+  `dogfeed-sideload`, RSA 2048, valid 10 years, CN=DogFeed Sideload).
+  **This is a dev/sideload keystore, not a store-grade key** — the
+  credentials above are deliberately recorded here because the artifact is
+  throwaway; if DogFeed ever ships to Play, generate a fresh upload key.
+- The repo holds only a gitignored `keystore.properties` (repo root) that
+  points at it; `app/build.gradle.kts` reads it when present and otherwise
+  builds `app-release-unsigned.apk`, so clean checkouts never break.
+  Never commit the keystore or the properties file (`*.jks`/`*.keystore`
+  are gitignored as a safety net).
+- **Back up `~/.dogfeed/keystore.jks`** — losing it means losing the ability
+  to ship updates signed the same way (sideloaded installs won't upgrade in
+  place across a signing-key change).
+
 ## Toolchain quirks (do not "fix" these)
 
 - AGP 9.5.3 compiles Kotlin built-in. **Never apply `org.jetbrains.kotlin.android`**
@@ -232,7 +260,9 @@ their coordinates or pixel-scanning a screenshot, not by dump text alone.
   Navigation-Compose `2.10.2`.
 - `gradle.properties` pins `org.gradle.java.home` to the Android Studio JBR —
   machine-specific; revisit before CI or cloud machines.
-- Application/package is still `tz.co.izwebgroup.dogfeed` (rename pending, see below).
+- Application id is `tz.co.izwebgroup.dogfeed` since TASK-16 (was
+  `com.example.dogfeed`); device commands like `run-as`, `pm clear` and the
+  launcher component all use the new one.
 
 ## Phase 3 UI gotchas (from T3.1 — keep appending)
 
