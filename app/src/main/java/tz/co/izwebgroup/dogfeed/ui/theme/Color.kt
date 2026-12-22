@@ -5,7 +5,9 @@ import androidx.compose.ui.graphics.Color
 // Tokens extracted from the DogFeed mockups (gen_mockups.py palette).
 // Values marked "derived" are not in the mockups; they are plausible M3
 // counterparts chosen so unused slots never render as baseline purple.
-// The full dark-theme contrast pass is task T4.1.
+// The dark scheme went through the T4.1 contrast pass: every text pair
+// clears WCAG AA 4.5:1 on its surface (the hero card's own palette lives
+// in HeroColors.kt).
 
 // ---------- Light scheme: exact mockup values ----------
 val MdPrimary = Color(0xFF7C5800)

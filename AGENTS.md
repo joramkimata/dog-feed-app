@@ -196,13 +196,44 @@ Phase 0 is complete and was verified running:
   backfill defect (see "Fixed defect" below for the semantics). 234 unit
   tests green; v2→v3 migration + repro verified on device.
 
-- Phase 4 started (TASK-16, branch `t16-housekeeping`, PR pending) — app id
+- Phase 4 started (TASK-16, branch `t16-housekeeping`, PR #10 merged) — app id
   renamed `com.example.dogfeed` → `tz.co.izwebgroup.dogfeed` (user's choice;
   installs as a **new app**, old data does not carry over), Gradle wrapper
   9.7.1 committed, unreachable `PET_NEW`/`PET_EDIT`/`LOG_SHEET` routes +
   `EditorPlaceholderScreens.kt` dropped, release signing config +
   `versionName "1.0.0"` / `versionCode 2`. See "App id and release signing"
-  under Build and run.
+  under Build and run. Note: the old `com.example.dogfeed` install is still
+  on DogFeed_Test and wakes on BOOT_COMPLETED — harmless, but it adds noise
+  to logcat after reboots.
+
+- TASK-18 (branch `t18-dark-theme`) — T4.1 dark-theme pass, brand-only (no
+  dynamic color, no new settings, per user decision). Audit result: every
+  screen except the Home hero card was already fully token-driven, and the
+  derived dark scheme clears WCAG AA 4.5:1 everywhere (status pills 5.4–6.9:1,
+  bottom nav 5.4:1, weekly card 5.4:1, settings text ~10:1). The one defect
+  cluster was the hero card, fixed in the theme layer via a new
+  `ui/theme/HeroColors.kt` (`DogFeedHeroColors` + `LocalDogFeedHeroColors`,
+  provided by `DogFeedTheme` next to the status palette):
+  - **Dark hero was unreadable:** the card filled with `primary` (#FFB950
+    bright gold) while its label/detail used `onPrimaryContainer` (#FFDFA6
+    cream) — 1.3:1. The card now fills with `primaryContainer` (#5E4200) and
+    all text is `onPrimaryContainer` (#FFDFA6, 7.2:1); M3 convention — large
+    colored surfaces use container tones in dark — and it matches the rest of
+    the dark UI (weekly card, FAB, nav indicator are all dark containers).
+  - **Ring:** the progress arc (`primaryContainer` #5E4200) was ~1.4:1
+    against the hardcoded track (#A98A4A) on the gold card. The track keeps
+    the mockup's #A98A4A in **both** schemes (the mockup's own track is ~2:1
+    on the light card); the dark arc is now `onPrimaryContainer` cream (7.2:1
+    on the card, 2.6:1 vs track — the light scheme's exact ratios).
+  - **Light hero deviation fixed:** the label/detail rendered
+    `onPrimaryContainer` (#261A00 on #7C5800, 2.6:1, fails AA); the mockup
+    (gen_mockups.py) actually uses `PRIMARY_CONT` #FFDFA6 (5.0:1). Light now
+    matches the mockup exactly — the only intentional light-mode change.
+  - Light status-pill pairs (3.3–3.8:1) are mockup-exact and deliberately
+    untouched. Notifications use system styling (no app colors), so dark is
+    handled by the OS. 234 unit tests green; all five screens + dialogs +
+    both bottom sheets verified on DogFeed_Test in dark, three light spot
+    checks (screenshots in the workstream space under `verification/`).
 
 Next up: **Phase 4 / T4.x** per `IMPLEMENTATION_PLAN.md` (polish pass).
 
@@ -331,6 +362,28 @@ Automation facts for DogFeed_Test (API 37), all learned the hard way:
   log today**; a schedule that already has any log today renders only its
   logged rows (a backdated MISSED log can hide later occurrences the same
   day — designed behavior, but surprising when inspecting the timeline).
+
+(TASK-18 additions — keep appending:)
+
+- **`sips` BMPs are B,G,R on disk, not R,G,B.** The pixel-scan recipe above
+  reads every color with red and blue swapped unless you reverse the first
+  and third byte (cost a debug cycle: correct dark screenshots "read" as
+  teal because #5E4200 came out #00425E). Sanity-check against a known
+  token before trusting a scan.
+- **Host load ANRs the emulator.** With a parallel agent building, host load
+  hit ~139 and both system_server and DogFeed ANRing ("executing service …
+  SystemJobService, waited 70429ms"); the app itself was fine (the worker
+  reported SUCCESS). Recover by checking `uptime` on the host, waiting for
+  load to drop, then `am force-stop` + relaunch. Before publishing any
+  screenshot, histogram it (`sips` → BMP → Counter) — an ANR dialog or a
+  blank frame is not evidence.
+- **After `adb reboot` the screen is locked and black.** `screencap` then
+  returns a near-black frame. Wake and unlock first:
+  `input keyevent KEYCODE_WAKEUP` + `wm dismiss-keyguard`, then `am start`.
+- `cmd uimode night {yes|no|auto}` forces the theme system-wide; Compose
+  picks it up via `isSystemInDarkTheme()` with a configuration change (a
+  few seconds, no relaunch needed). Restore to `auto` when done so the test
+  device isn't left forced.
 
 ## Fixed defect (found during Phase 3 integration — fixed in TASK-14)
 

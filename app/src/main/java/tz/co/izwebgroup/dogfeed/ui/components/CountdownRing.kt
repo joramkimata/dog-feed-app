@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
  * the full circle, drawn clockwise from 12 o'clock. Center [content] (a paw
  * by default) is overlaid in the middle.
  *
- * Default colors suit a light surface; on the hero card the caller should
- * pass the mockup's pair (track on primary, progress in primaryContainer).
+ * Default colors suit a plain surface; the home hero card passes its own
+ * pair from LocalDogFeedHeroColors so the ring reads on a tinted card.
  */
 @Composable
 fun CountdownRing(

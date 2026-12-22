@@ -85,7 +85,11 @@ fun DogFeedTheme(
     content: @Composable () -> Unit,
 ) {
     val statusPalette = if (darkTheme) DarkStatusPalette else LightStatusPalette
-    CompositionLocalProvider(LocalDogFeedStatusColors provides statusPalette) {
+    val heroColors = if (darkTheme) DarkHeroColors else LightHeroColors
+    CompositionLocalProvider(
+        LocalDogFeedStatusColors provides statusPalette,
+        LocalDogFeedHeroColors provides heroColors,
+    ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
             typography = DogFeedTypography,
